@@ -320,14 +320,24 @@ class SignalLightPipeline:
             crop = frame_bgr[y1:y2, x1:x2]
             halo_state, halo_conf, halo_ok, cls_tag = self.classifier.classify_traffic(crop)
 
-            # When custom S2TLD-trained YOLO11s is active, fuse YOLO's trained color class with Optical Halo cross-check!
+            # Two-stage fusion: S2TLD YOLO11s + optional 2nd-stage MobileNetV3 + Optical Halo cross-check
             yolo_cname = str(trk.payload or "").strip().upper()
             if self.using_custom_tl and yolo_cname in ("RED", "YELLOW", "GREEN", "OFF"):
-                raw_state = yolo_cname
-                cls_conf = round(float(trk.score), 3)
-                # Confirm halo agreement (or preserve YOLO high-confidence judgment on tiny/distant lamps)
-                halo_verified = bool(halo_ok and (halo_state == yolo_cname))
-                src_tag = "s2tld_yolo11s+halo"
+                if cls_tag.startswith("mobilenetv3") and halo_conf >= 0.70 and halo_state == yolo_cname:
+                    raw_state = yolo_cname
+                    cls_conf = round(0.5 * (float(trk.score) + halo_conf), 3)
+                    halo_verified = True
+                    src_tag = "s2tld_yolo11s+mobilenetv3+halo"
+                elif cls_tag.startswith("mobilenetv3") and halo_conf >= 0.85 and float(trk.score) < 0.55:
+                    raw_state = halo_state
+                    cls_conf = halo_conf
+                    halo_verified = bool(halo_ok)
+                    src_tag = "mobilenetv3_refine"
+                else:
+                    raw_state = yolo_cname
+                    cls_conf = round(float(trk.score), 3)
+                    halo_verified = bool(halo_ok and (halo_state == yolo_cname))
+                    src_tag = "s2tld_yolo11s+halo"
             else:
                 raw_state = halo_state
                 cls_conf = halo_conf
@@ -358,12 +368,13 @@ class SignalLightPipeline:
         fh, fw = frame_bgr.shape[:2]
         targets: List[Tuple[str, str, Tuple[int, int, int, int], List[str]]] = []
 
-        # 1. If a custom YOLO stack-light detector is deployed, use it dynamically
+        # 1. If a custom YOLO stack-light detector is deployed, use it dynamically (sorted left-to-right -> MACHINE_01..N)
         if self.st_detector is not None:
             raw = self.st_detector.detect(frame_bgr, conf_threshold=self.st_conf)
+            raw.sort(key=lambda item: float(item[0][0]))
             for idx, (box, score, cid, cname) in enumerate(raw):
                 bbox = (int(box[0]), int(box[1]), int(box[2]), int(box[3]))
-                targets.append((f"STACK_{idx+1:02d}", f"检测塔灯#{idx+1}", bbox, ["RED", "YELLOW", "GREEN"]))
+                targets.append((f"MACHINE_{idx+1:02d}", f"产线机台塔灯#{idx+1}", bbox, ["RED", "YELLOW", "GREEN"]))
 
         # 2. Fixed-camera industrial Machine ROI bindings (standard factory deployment)
         if not targets:

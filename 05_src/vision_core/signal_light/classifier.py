@@ -20,7 +20,8 @@ import numpy as np
 
 from vision_core.config import get_openvino_core, select_best_device
 
-TRAFFIC_LABELS = [
+TRAFFIC_LABELS_4 = ["RED", "YELLOW", "GREEN", "OFF"]
+TRAFFIC_LABELS_8 = [
     "RED",
     "YELLOW",
     "GREEN",
@@ -227,7 +228,8 @@ class SignalLightClassifier:
             exps = np.exp(logits - np.max(logits))
             probs = exps / (np.sum(exps) + 1e-12)
             idx = int(np.argmax(probs))
-            nn_label = TRAFFIC_LABELS[idx] if idx < len(TRAFFIC_LABELS) else "UNKNOWN"
+            lbl_table = TRAFFIC_LABELS_4 if len(probs) == 4 else TRAFFIC_LABELS_8
+            nn_label = lbl_table[idx] if idx < len(lbl_table) else "UNKNOWN"
             nn_conf = float(probs[idx])
             # Cross-verify critical RED vs GREEN conflict using optical halo verifier
             if self.enable_halo_verifier and nn_conf < 0.72 and halo_ok and halo_label in ("RED", "YELLOW", "GREEN"):
@@ -250,16 +252,25 @@ class SignalLightClassifier:
             return True, optical_res
 
         if self._st_req is not None:
+            fh, fw = frame_bgr.shape[:2]
             x1, y1, x2, y2 = bbox
-            crop = frame_bgr[max(0, y1):max(1, y2), max(0, x1):max(1, x2)]
+            px = int((x2 - x1) * 0.15)
+            crop = frame_bgr[max(0, y1 - 4):min(fh, y2 + 4), max(0, x1 - px):min(fw, x2 + px)]
             if crop.size > 0:
                 blob = self._prep_crop(crop, 64, 128)
                 logits = next(iter(self._st_req.infer({0: blob}).values())).reshape(-1)
                 probs = 1.0 / (1.0 + np.exp(-np.clip(logits, -20.0, 20.0)))
                 nn_res: Dict[str, Tuple[Optional[bool], float]] = {}
                 for i, c in enumerate(tiers):
-                    p = float(probs[i]) if i < len(probs) else optical_res[c.upper()][1]
-                    nn_res[c.upper()] = (bool(p >= on_threshold), round(p, 3))
+                    c_up = c.upper()
+                    if i < len(probs):
+                        p_nn = float(probs[i])
+                        p_opt = float(optical_res[c_up][1])
+                        # Fuse neural Sigmoid probability with optical illumination cue for zero glare false-ONs
+                        p_fused = 0.75 * p_nn + 0.25 * p_opt
+                        nn_res[c_up] = (bool(p_fused >= on_threshold), round(p_fused, 3))
+                    else:
+                        nn_res[c_up] = optical_res[c_up]
                 return False, nn_res
 
         return False, optical_res

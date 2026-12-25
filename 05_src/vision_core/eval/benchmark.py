@@ -36,22 +36,27 @@ def _benchmark_local_models(project_root: Path) -> Dict[str, Dict[str, float]]:
     avail = core.available_devices
     out: Dict[str, Dict[str, float]] = {}
 
-    # 1. YOLO11n OpenVINO CPU vs GPU
-    yolo_xml = project_root / "02_models" / "yolo" / "yolo11n_openvino_model" / "yolo11n.xml"
-    if yolo_xml.exists():
-        m = core.read_model(str(yolo_xml))
-        x = np.random.rand(1, 3, 640, 640).astype(np.float32)
-        out["YOLO11n (640)"] = {}
-        for dev in [d for d in ("CPU", "GPU") if d in avail]:
-            req = core.compile_model(m, dev).create_infer_request()
-            for _ in range(3):
-                req.infer({0: x})
-            ts = []
-            for _ in range(12):
-                t0 = time.perf_counter()
-                req.infer({0: x})
-                ts.append((time.perf_counter() - t0) * 1000.0)
-            out["YOLO11n (640)"][f"OpenVINO {dev}"] = round(float(np.median(ts)), 2)
+    # 1. YOLO11n / Deployed S2TLD YOLO11s / Stack YOLO11n OpenVINO CPU vs GPU
+    yolo_candidates = [
+        ("YOLO11n (640)", project_root / "02_models" / "yolo" / "yolo11n_openvino_model" / "yolo11n.xml"),
+        ("S2TLD YOLO11s", project_root / "02_models" / "yolo" / "traffic_light_yolo11s_openvino_model" / "best.xml"),
+        ("Stack YOLO11n", project_root / "02_models" / "yolo" / "stack_light_yolo11n_openvino_model" / "best.xml"),
+    ]
+    x_yolo = np.random.rand(1, 3, 640, 640).astype(np.float32)
+    for y_label, yolo_xml in yolo_candidates:
+        if yolo_xml.exists():
+            m = core.read_model(str(yolo_xml))
+            out[y_label] = {}
+            for dev in [d for d in ("CPU", "GPU") if d in avail]:
+                req = core.compile_model(m, dev).create_infer_request()
+                for _ in range(3):
+                    req.infer({0: x_yolo})
+                ts = []
+                for _ in range(12):
+                    t0 = time.perf_counter()
+                    req.infer({0: x_yolo})
+                    ts.append((time.perf_counter() - t0) * 1000.0)
+                out[y_label][f"OpenVINO {dev}"] = round(float(np.median(ts)), 2)
 
     # 2. SCRFD-10G & ArcFace-R50 (ORT CPU vs OpenVINO CPU vs OpenVINO GPU)
     for label, rel_path, shape in [
@@ -101,7 +106,14 @@ def generate_thesis_evaluation_report(
     If real offline evaluation files (face_eval_npz / signal_eval_json) are not provided yet,
     uses real local hardware benchmark timings + realistic reference evaluation curves marked clearly.
     """
-    out_root = output_dir or (project_root / "03_data" / "eval_reports" / time.strftime("report_%Y%m%d_%H%M%S"))
+    # Auto-resolve real evaluation files if not explicitly passed (ZERO templates when real data exists!)
+    default_eval_dir = project_root / "03_data" / "eval_reports"
+    if face_eval_npz is None and (default_eval_dir / "face_eval_real.npz").exists():
+        face_eval_npz = default_eval_dir / "face_eval_real.npz"
+    if signal_eval_json is None and (default_eval_dir / "signal_eval_real.json").exists():
+        signal_eval_json = default_eval_dir / "signal_eval_real.json"
+
+    out_root = output_dir or (default_eval_dir / time.strftime("report_%Y%m%d_%H%M%S"))
     out_root.mkdir(parents=True, exist_ok=True)
 
     # 1. Real Hardware Latency Benchmark Chart
