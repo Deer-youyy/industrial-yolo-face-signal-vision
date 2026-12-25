@@ -111,19 +111,34 @@ D:\YOLO_Vision_Thesis\
 
 ## 6. 当前精确进度清单（Checkpoint Log）
 
+### 2.5 已完成的 100% 真实 S2TLD 中国 1080p 交通信号灯 `YOLO11s` 训练与本机部署结果（可直接写入论文！）
+* **训练环境**：免费 Google Colab Tesla T4（实耗时 `15.79 分钟`，训完已自动断开释放 T4 零浪费配额）
+* **数据集**：HuggingFace `yangxue/S2TLD` (`S2TLD（1080x1920）.zip`)，共 **1,219 张中国道路 1080p 真实小目标图像**（`977 train / 121 val / 121 test`，共 2,435 个交通灯标注框：`red=1234, green=816, off=310, yellow=75`）
+* **工业防毒化超参**：`epochs=35, imgsz=640, batch=16, hsv_h=0.0, fliplr=0.0, flipud=0.0, close_mosaic=10`
+* **独立测试集实测精度**：
+  * **`mAP@0.5 = 93.57%`** | **`mAP@0.5:0.95 = 45.15%`** | **`Precision = 93.52%`** | **`Recall = 94.04%`**
+  * 分类 `AP@0.5`：`red = 93.54%`、`yellow = 100.00%`、`green = 87.14%`、`off = 93.61%`
+  * **关键工业安全指标**：独立测试集上 **红灯误判绿灯 = `0` 次**！
+* **本机部署与 Intel UHD 核显实测速度**：
+  * 权重已部署至 `02_models/yolo/traffic_light_yolo11s_openvino_model/`（FP16 IR），`VisionSystem` 已自动热切换激活（`using_custom_tl=True`），并与光晕校验融合。
+  * OpenVINO CPU：`P50 = 119.24 ms (8.4 FPS)` → **OpenVINO GPU (Intel UHD 核显)**：**`P50 = 28.83 ms`（P99 `32.65 ms` / `34.7 FPS`，提速 `4.14×`！）**
+* **论文 300-DPI 真实图表**：`docs/figures/fig5_s2tld_yolo11s_training_curves.png`、`docs/figures/fig6_s2tld_yolo11s_confusion_matrix.png`、`03_data/eval_reports/s2tld_yolo11s_industrial/metrics.json`
+
 ### ✅ 已完成（Verified DONE）
-- [x] 本机硬件与 Google Colab 免费 T4 GPU 可用性实测确认；调研并落地高额度免费云端方案（Kaggle 每周 30h 双 T4 + 魔搭 ModelScope 国内免梯子免费 A10）
+- [x] 本机硬件与 Google Colab 免费 T4 GPU 可用性实测确认；已验证 Kaggle 需国外/短信验证，国内主力路线确定为 **魔搭 ModelScope 免梯子免费 A10 + Colab T4**
 - [x] 隔离沙盒 4 项硬性可行性验证通过，临时沙盒已清理干净，C 盘零膨胀
-- [x] D 盘正式工程骨架、`.venv` 独立环境、3 个基座权重（`yolo11n_openvino_model`、`det_10g.onnx`、`w600k_r50.onnx`）与核显缓存 `ov_cache` 全部就绪
-- [x] `05_src/vision_core/` 双分支完整核心引擎实现（含 ByteTrack、SCRFD+ArcFace、四维质量门控、SQLite 1:N 底库与防重检、时间戳闪烁 FSM、光学光晕校验、相机健康监测、300-DPI 论文图表导出）
-- [x] 选项 A（PySide6 桌面端）与选项 B（FastAPI Web 端）双端完成并深度优化：修复 `.bat` LF/UTF-8 解析 Bug（改为纯 ASCII + CRLF）、懒加载 matplotlib/sklearn、后台异步加载 OpenVINO 引擎、Web 改为异步 MJPEG 并等 `/api/health` 返回 200 后才自动打开浏览器（实测桌面端 **0.87s 秒开窗口**，Web 端 **0.59s 响应**）
-- [x] 全量 8 项自动化测试 `pytest 08_tests/` **8/8 PASS**
-- [x] **100% 真实 LFW 1:N 开放集人脸 3 组消融实验已完成**（`face_eval_real.npz`、`fig4_face_ablation_roc_comparison.png`、`lfw_ablation_results.json`，EER 从 `2.333%` 降至 `0.394%`）
+- [x] D 盘正式工程骨架、`.venv` 独立环境、全部基座权重与核显缓存 `ov_cache` 就绪
+- [x] `05_src/vision_core/` 双分支完整核心引擎 + PySide6 桌面端（0.87s 秒开）+ FastAPI Web 控制台（0.59s 响应）双端落地
+- [x] **100% 真实 LFW 1:N 开放集人脸 3 组消融实验已完成**（EER 从 `2.333%` 直降 `5.9×` 至 `0.394%`）
+- [x] **100% 真实 S2TLD 1080p 中国交通信号灯 `YOLO11s` 训练、导出 OpenVINO FP16 并部署回本机核显验证完成**（`mAP@0.5 = 93.57%`，红误判绿 = `0`，核显 `34.7 FPS`，全量 8 项回归测试 `8/8 PASS`）
+- [x] 公开 GitHub 仓库 `https://github.com/Deer-youyy/industrial-yolo-face-signal-vision` 已创建，本地完成严格脱敏审计与 Git 提交
 
 ### 🔜 下一步待办（TODO — 最优最稳推进路线）
-- [ ] **TODO-1（交通灯云端主力训练 — 强烈推荐先上 Kaggle 30h 双 T4 或魔搭免梯子 A10）**：上传 `04_training_colab/Kaggle_DualT4_30h_Training.ipynb`（或魔搭运行 `run_modelscope_china.sh`），自动拉取完整 `yangxue/S2TLD` (1.43GB)，一键跑完 4 组论文对比/消融实验（YOLOv8s / YOLO11s / YOLO26s / 默认增强消融），下载 `thesis_models_for_D_drive.zip` 解压至 `D:\YOLO_Vision_Thesis\02_models\` 即刻热生效！
-- [ ] **TODO-2（工业三色塔灯训练）**：从 Roboflow（`japanopen/tower-light-jt6af` / `test-rikte/stacklight`）导出工业塔灯公开数据 ＋ 实体三色灯实拍多灯同亮/闪烁视频（用 `prepare_datasets.py extract-video` 抽帧）→ 训练塔灯 YOLO 定位器与 `train_stack_multilabel.py`（Multi-Label MobileNetV3）→ 导出权重放回本机 `02_models/`，并生成真实信号灯混淆矩阵 `signal_eval.json`。
-- [ ] **TODO-3（现场实测与毕业论文撰稿）**：打开优化后的桌面端/Web 端录入真人底库并实测摄像头与训练好的模型，录制答辩演示视频，将 4 张真实 300-DPI 实验图与消融对比表写入毕业论文正文。
+- [ ] **TODO-1（1 秒推上 GitHub）**：双击本地 `scripts\push_to_github.bat` 完成浏览器一次授权，将全部干净源码与 5 张 300-DPI 真实实验图推上公开 GitHub 仓库。
+- [ ] **TODO-2（魔搭免梯子免费 A10 跑完整论文对比/消融 & 工业三色塔灯）**：在普通 Chrome/Edge（代理切“规则模式”）完成魔搭 `modelscope.cn` 注册实名开通免费 A10 后：
+  1. 用完整 1.43GB `S2TLD (1080p+720p)` 跑完 4 组论文对比/消融表（`YOLOv8s` / `YOLO11s` / `YOLO26s` / `默认增强消融`）；
+  2. 拉取 Roboflow 工业塔灯（`japanopen/tower-light-jt6af` / `test-rikte/stacklight`）＋ 实体三色灯实拍多灯同亮/闪烁视频，训练工业塔灯 YOLO 定位器与 `train_stack_multilabel.py`。
+- [ ] **TODO-3（答辩现场实录与论文定稿）**：录入真人 1:N 底库，用桌面端/Web 端实录答辩演示视频，将 5 张真实 300-DPI 实验图写入毕业论文正文。
 
 ---
 

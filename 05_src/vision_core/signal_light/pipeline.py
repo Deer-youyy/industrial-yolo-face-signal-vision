@@ -318,7 +318,21 @@ class SignalLightPipeline:
             x1, y1 = max(0, x1), max(0, y1)
             x2, y2 = min(fw, x2), min(fh, y2)
             crop = frame_bgr[y1:y2, x1:x2]
-            raw_state, cls_conf, halo_ok, src_tag = self.classifier.classify_traffic(crop)
+            halo_state, halo_conf, halo_ok, cls_tag = self.classifier.classify_traffic(crop)
+
+            # When custom S2TLD-trained YOLO11s is active, fuse YOLO's trained color class with Optical Halo cross-check!
+            yolo_cname = str(trk.payload or "").strip().upper()
+            if self.using_custom_tl and yolo_cname in ("RED", "YELLOW", "GREEN", "OFF"):
+                raw_state = yolo_cname
+                cls_conf = round(float(trk.score), 3)
+                # Confirm halo agreement (or preserve YOLO high-confidence judgment on tiny/distant lamps)
+                halo_verified = bool(halo_ok and (halo_state == yolo_cname))
+                src_tag = "s2tld_yolo11s+halo"
+            else:
+                raw_state = halo_state
+                cls_conf = halo_conf
+                halo_verified = halo_ok
+                src_tag = cls_tag
 
             fsm = self._tl_fsms.get(trk.track_id)
             if fsm is None:
@@ -334,7 +348,7 @@ class SignalLightPipeline:
                     raw_state=raw_state,
                     confirmed_state=confirmed,
                     cls_score=cls_conf,
-                    halo_verified=halo_ok,
+                    halo_verified=halo_verified,
                     source_tag=src_tag,
                 )
             )
