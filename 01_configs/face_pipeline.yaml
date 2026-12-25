@@ -1,0 +1,42 @@
+# =============================================================================
+# 人脸检测 + 四维质量门控 + 5点对齐 + ArcFace 1:N 身份核验配置
+# =============================================================================
+face:
+  enabled: true
+  # 免 C++ 编译：直接由 OpenVINO GPU/CPU 加载官方标准 ONNX 模型
+  detector_model: "02_models/face_buffalo_l/det_10g.onnx"
+  recognizer_model: "02_models/face_buffalo_l/w600k_r50.onnx"
+  liveness_model: "02_models/classifiers/minifasnet_v2.onnx"  # 可选：放入权重即自动启用活体防伪
+  device: "GPU"           # GPU (Intel UHD ~24ms/20ms) 或 CPU
+  input_size: [640, 640]
+  det_conf_threshold: 0.55
+  det_nms_threshold: 0.40
+  # 每 N 帧执行一次 SCRFD 检测（中间帧由 ByteTrack 卡尔曼预测补齐）
+  detect_every_n_frames: 1
+
+quality_gate:
+  min_face_px: 55         # 人脸最小宽高像素，防远距小脸强制放大误识
+  min_eye_dist_px: 20     # 双眼最小瞳距像素
+  min_blur_var: 50.0      # Laplacian 清晰度方差下限，过滤运动模糊帧
+  yaw_ratio_min: 0.32     # 鼻尖到左右眼水平距离比下限（过滤 >35° 大侧脸）
+  yaw_ratio_max: 3.10     # 鼻尖到左右眼水平距离比上限
+  luma_min: 35.0          # 面部过暗下限
+  luma_max: 235.0         # 面部过曝上限
+  border_margin_px: 4     # 禁止画面边缘被截断人脸进入特征提取
+
+recognition:
+  gallery_db_path: "03_data/face_gallery/employees.db"
+  # 开放集双阈值 + Top1/Top2 Margin 间隔（现场采集后可通过 eval_benchmark.py 精确标定）
+  tau_high: 0.45          # >= tau_high 且间隔达标 -> 确认员工身份 (KNOWN)
+  tau_low: 0.30           # < tau_low -> 明确陌生人 (UNKNOWN)
+  top2_margin: 0.05       # s1 - s2 >= 0.05 才允许锁定身份，防双胞胎/高相似误判
+  duplicate_enroll_threshold: 0.62  # 入库防重检阈值：拦截同一人重复注册不同工号
+  # ByteTrack 轨迹级多帧融合与身份缓存（防 ID 闪跳 + 降算力 80%）
+  fusion_window_frames: 5
+  confirm_hits: 2
+  recheck_interval_frames: 15
+  track_max_age_frames: 20
+
+liveness:
+  enabled: false          # 仅当放入 minifasnet_v2.onnx 权重并在 UI 勾选启用时激活
+  threshold: 0.50

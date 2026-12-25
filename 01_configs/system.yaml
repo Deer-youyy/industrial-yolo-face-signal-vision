@@ -1,0 +1,40 @@
+# =============================================================================
+# 全局系统与硬件加速配置 (System & Hardware Acceleration Config)
+# =============================================================================
+project:
+  name: "工业级视觉检测系统（人脸 1:N 核验 + 交通信号灯 + 工业三色塔灯）"
+  version: "1.0.0"
+  root_dir: "D:/YOLO_Vision_Thesis"
+
+runtime:
+  # OpenVINO 推理设备: GPU (Intel UHD 核显实测提速 4~6x), CPU, AUTO
+  default_device: "GPU"
+  # 开启 OpenVINO 核显内核落盘缓存，二次启动冷启动从 ~12s 降至 <0.5s
+  ov_cache_dir: "02_models/ov_cache"
+  # 严格将所有模型/缓存锁死在 D 盘，保护 C 盘
+  cache_dir: ".cache"
+
+storage:
+  event_db_path: "03_data/logs/vision_events.db"
+  hard_examples_dir: "03_data/hard_examples"
+  eval_reports_dir: "03_data/eval_reports"
+  # 磁盘熔断保护：难例回流与截图超过上限自动按时间滚动清理，严禁撑爆硬盘
+  hard_examples_max_mb: 2048
+  save_hard_examples: true
+
+ingest:
+  default_source: "sim://demo"   # 支持: "0" (摄像头), 本地视频/图片路径, "rtsp://...", "sim://demo"
+  target_width: 1280
+  target_height: 720
+  rtsp_timeout_ms: 3000
+  reconnect_backoff_s: [1.0, 2.0, 5.0, 10.0]
+  # 相机健康质检阈值（防黑屏/冻帧/强遮挡产生误判）
+  health_min_luma: 12.0
+  health_max_luma: 248.0
+  health_min_blur_var: 8.0
+  health_frozen_frames: 60
+
+web:
+  host: "127.0.0.1"
+  port: 8000
+  jpeg_quality: 82

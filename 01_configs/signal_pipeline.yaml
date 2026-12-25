@@ -1,0 +1,48 @@
+# =============================================================================
+# 信号灯识别配置：道路/厂区交通信号灯 + 工业机台三色塔灯（双域统一闭环）
+# =============================================================================
+signal:
+  # 运行模式: "both" | "traffic_light" | "industrial_stack" | "off"
+  mode: "both"
+  device: "GPU"           # OpenVINO GPU (Intel UHD 核显 YOLO11n 实测 12.2ms / 81.9 FPS)
+  sample_fps: 15.0        # 信号灯处理节拍（满足 0.5~3Hz 工业闪烁奈奎斯特采样要求）
+
+traffic_light:
+  enabled: true
+  # 优先使用云端微调后的交通灯专用权重；若尚未放置，自动回退到 yolo11n_openvino_model (COCO class 9)
+  custom_model: "02_models/yolo/traffic_light_yolo11s_openvino_model"
+  fallback_coco_model: "02_models/yolo/yolo11n_openvino_model"
+  classifier_model: "02_models/classifiers/traffic_cls_mobilenetv3.onnx"  # 放入即启用二阶段神经分类
+  conf_threshold: 0.25
+  iou_threshold: 0.45
+  # 可选：自定义 ROI 区域 [x1_ratio, y1_ratio, x2_ratio, y2_ratio] (0~1)，全图填 [0, 0, 1, 1]
+  roi_norm: [0.0, 0.0, 1.0, 0.75]
+  # 迟滞防抖状态机参数（防绿->黄->红切灯拖影误判 & 遮挡 UNKNOWN 兜底）
+  debounce_s: 0.30
+  occlusion_timeout_s: 1.20
+  # 开启夜间 LED 过曝灯芯光晕外环色度校验
+  enable_halo_verifier: true
+
+industrial_stack:
+  enabled: true
+  # 优先使用云端微调后的工业塔灯定位权重；若未部署或固定机位模式，则自动启用固定机台 ROI 锚定
+  custom_model: "02_models/yolo/stack_light_yolo11n_openvino_model"
+  multilabel_classifier_model: "02_models/classifiers/stack_multilabel_mobilenetv3.onnx"
+  conf_threshold: 0.30
+  # 固定机位工业塔灯 ROI 锚定（标准工厂固定摄像头最稳配置，也可在界面/YAML随时调整）
+  # 演示模式 sim://demo 中机台 #1 塔灯位于归一化区域 [0.06, 0.14, 0.18, 0.72]
+  fixed_rois:
+    - id: "MACHINE_01"
+      name: "1号产线机台三色塔灯"
+      bbox_norm: [0.06, 0.14, 0.18, 0.72]
+      tiers: ["RED", "YELLOW", "GREEN"]  # 由上到下灯层物理顺序
+  # 多标签通道判定阈值（支持红+黄同时亮）
+  channel_on_threshold: 0.45
+  # 时间戳闪烁状态机参数（完全免疫掉帧与 PWM 单帧假熄灭）
+  fsm:
+    window_s: 2.40          # 滑动时间窗（秒）
+    debounce_s: 0.25        # 常亮/熄灭防抖确认时长（秒）
+    glitch_max_s: 0.11      # 小于 110ms 的单帧 PWM 瞬灭自动滤除
+    fast_blink_hz: 1.80     # >= 1.8Hz 判快闪 (BLINK_FAST)，否则慢闪 (BLINK_SLOW)
+    occlusion_timeout_s: 1.00  # 丢失/遮挡超过 1s 强制 Fail-Safe 进入 UNKNOWN
+    timeline_history_s: 15.0   # UI 时间轴波形显示时长（秒）

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工业级视觉检测 Web 控制台 | 人脸 1:N · 交通灯 · 工业三色塔灯</title>
+  <style>
+    :root {
+      --bg: #0b1120; --card: #111827; --border: #1f2937;
+      --text: #e2e8f0; --muted: #94a3b8; --blue: #38bdf8;
+      --green: #22c55e; --yellow: #facc15; --red: #ef4444; --orange: #f97316;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: "Microsoft YaHei", system-ui, sans-serif; padding: 14px; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; }
+    .brand { font-size: 17px; font-weight: 700; color: var(--blue); }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    select, input, button { background: #1e293b; color: var(--text); border: 1px solid #334155; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+    button { cursor: pointer; font-weight: 600; transition: 0.15s; }
+    button:hover { border-color: var(--blue); background: #26354d; }
+    button.primary { background: #0284c7; border-color: #0369a1; }
+    button.success { background: #15803d; border-color: #166534; }
+    button.danger { background: #b91c1c; border-color: #991b1b; padding: 3px 8px; font-size: 12px; }
+    .layout { display: grid; grid-template-columns: 1.75fr 1fr; gap: 12px; }
+    @media (max-width: 1050px) { .layout { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .card h3 { font-size: 14px; color: var(--blue); margin-bottom: 8px; display: flex; justify-content: space-between; }
+    .video-wrap { background: #020617; border-radius: 8px; overflow: hidden; border: 1px solid #1e293b; text-align: center; }
+    .video-wrap img { width: 100%; max-height: 520px; object-fit: contain; display: block; }
+    canvas#timeline { width: 100%; height: 155px; background: #0f172a; border-radius: 8px; border: 1px solid #1e293b; margin-top: 10px; display: block; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+    .kpi { background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 8px 10px; }
+    .kpi .k { font-size: 11px; color: var(--muted); }
+    .kpi .v { font-size: 16px; font-weight: 700; margin-top: 2px; }
+    .status-box { background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 10px; font-family: Consolas, "Microsoft YaHei"; font-size: 12.5px; line-height: 1.65; margin-bottom: 10px; min-height: 92px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 6px 8px; border-bottom: 1px solid #1e293b; text-align: left; }
+    th { color: var(--muted); background: #0f172a; position: sticky; top: 0; }
+    .scroll-box { max-height: 220px; overflow-y: auto; border: 1px solid #1e293b; border-radius: 6px; }
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.78); align-items: center; justify-content: center; z-index: 50; }
+    .modal-bg.open { display: flex; }
+    .modal { background: var(--card); border: 1px solid #334155; border-radius: 10px; width: 92%; max-width: 780px; padding: 18px; max-height: 90vh; overflow-y: auto; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+    .fig-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+    .fig-grid img { width: 100%; border-radius: 6px; border: 1px solid #334155; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🏭 工业级视觉检测系统 Web 控制台（OpenVINO 异构加速）</div>
+    <div class="controls">
+      <select id="selSource" onchange="applySource()">
+        <option value="sim://demo">内置工业仿真演示 (sim://demo)</option>
+        <option value="0">本机摄像头 (0)</option>
+      </select>
+      <input id="customSource" placeholder="本地视频路径或 RTSP URL" style="width:190px;" />
+      <button onclick="applyCustomSource()">切换源</button>
+      <select id="selMode" onchange="applyMode()">
+        <option value="all">全功能双检 (人脸+双信号灯)</option>
+        <option value="traffic_light">仅交通信号灯</option>
+        <option value="industrial_stack">仅工业三色塔灯</option>
+        <option value="face_only">仅 1:N 人脸核验</option>
+      </select>
+      <button class="primary" onclick="openEnrollModal()">👤 员工底库管理</button>
+      <button class="success" id="btnEval" onclick="exportEval()">📊 导出论文 300DPI 图表</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="card">
+      <h3>
+        <span>实时视觉检测画面（MJPEG 低延迟流）</span>
+        <span id="camBadge" style="color: var(--green);">相机正常</span>
+      </h3>
+      <div class="video-wrap">
+        <img id="videoStream" src="/api/video_feed" alt="Live Video Stream" />
+      </div>
+      <canvas id="timeline" width="900" height="160"></canvas>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:12px;">
+      <div class="card">
+        <h3>系统运行遥测 (Telemetry)</h3>
+        <div class="kpi-grid">
+          <div class="kpi"><div class="k">实时帧率</div><div class="v" id="kFps" style="color:var(--blue)">-- FPS</div></div>
+          <div class="kpi"><div class="k">单帧耗时 (总/脸/灯)</div><div class="v" id="kLat" style="color:#a78bfa">-- ms</div></div>
+          <div class="kpi"><div class="k">OpenVINO 设备</div><div class="v" id="kDev" style="color:var(--green)">--</div></div>
+          <div class="kpi"><div class="k">CPU / 内存 · 底库人数</div><div class="v" id="kSys" style="color:var(--yellow)">--</div></div>
+        </div>
+        <div class="status-box" id="liveSummary">等待 WebSocket 实时数据...</div>
+      </div>
+
+      <div class="card">
+        <h3><span>工业状态跳变与告警日志</span><button onclick="loadEvents()" style="padding:2px 8px;font-size:11px;">刷新</button></h3>
+        <div class="scroll-box">
+          <table>
+            <thead><tr><th>时间</th><th>类别</th><th>事件详情</th></tr></thead>
+            <tbody id="eventBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" id="evalCard" style="display:none;">
+        <h3>论文 300-DPI 评测图表导出结果</h3>
+        <div id="evalInfo" style="font-size:12px; color:var(--muted);"></div>
+        <div class="fig-grid" id="evalFigs"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Employee Enrollment Modal -->
+  <div class="modal-bg" id="enrollModal">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="color:var(--blue);">👤 1:N 员工人脸特征底库管理</h3>
+        <button onclick="closeEnrollModal()">关闭</button>
+      </div>
+      <div class="form-grid">
+        <input id="empId" placeholder="员工工号* (如 EMP001)" />
+        <input id="empName" placeholder="员工姓名* (如 张三)" />
+        <input id="empDept" value="智能制造车间" placeholder="所属部门" />
+        <input id="empFiles" type="file" multiple accept="image/*" />
+      </div>
+      <div style="display:flex; gap:10px; align-items:center; margin-bottom:10px; flex-wrap:wrap;">
+        <label style="font-size:12px;"><input type="checkbox" id="chkLive" /> 直接抓拍当前实时画面</label>
+        <label style="font-size:12px;"><input type="checkbox" id="chkStrict" checked /> 开启四维质量门控与防重检</label>
+        <button class="success" onclick="submitEnroll()">✅ 质检入库</button>
+      </div>
+      <div id="enrollMsg" style="font-size:12.5px; margin-bottom:10px; color:var(--yellow);"></div>
+      <div class="scroll-box">
+        <table>
+          <thead><tr><th>工号</th><th>姓名</th><th>部门</th><th>模板数</th><th>入库时间</th><th>操作</th></tr></thead>
+          <tbody id="empBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const CH_META = [
+    { key: "RED", name: "红灯 RED", color: "#ef4444", bg: "rgba(239,68,68,0.22)" },
+    { key: "YELLOW", name: "黄灯 YEL", color: "#facc15", bg: "rgba(250,204,21,0.20)" },
+    { key: "GREEN", name: "绿灯 GRN", color: "#22c55e", bg: "rgba(34,197,94,0.20)" }
+  ];
+
+  function drawTimeline(timeline, chLabels) {
+    const c = document.getElementById("timeline");
+    const ctx = c.getContext("2d");
+    const w = c.width, h = c.height, hist = 15.0;
+    ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "bold 12px Microsoft YaHei";
+    ctx.fillText("工业三色塔灯实时波形时间轴 (最近15s | 高电平=亮 / 低电平=灭 / 虚线=遮挡UNKNOWN)", 12, 18);
+
+    const lp = 92, rp = 160, tp = 28, bp = 18;
+    const pw = w - lp - rp, ph = h - tp - bp, rh = ph / 3;
+
+    ctx.strokeStyle = "#1e293b"; ctx.setLineDash([4, 4]);
+    for (let s = 0; s <= 15; s += 3) {
+      const x = lp + pw * (1 - s / hist);
+      ctx.beginPath(); ctx.moveTo(x, tp); ctx.lineTo(x, h - bp); ctx.stroke();
+      ctx.fillStyle = "#64748b"; ctx.font = "11px Consolas";
+      ctx.fillText(s === 0 ? "now" : `-${s}s`, x - 12, h - 4);
+    }
+    ctx.setLineDash([]);
+
+    CH_META.forEach((m, i) => {
+      const yt = tp + i * rh + 4, yb = tp + (i + 1) * rh - 4;
+      const yhi = yt + 4, ylo = yb - 4, ym = (yhi + ylo) / 2;
+      ctx.fillStyle = "#111c33"; ctx.fillRect(lp, yt, pw, yb - yt);
+      ctx.strokeStyle = "#1e293b"; ctx.strokeRect(lp, yt, pw, yb - yt);
+
+      ctx.fillStyle = m.color; ctx.font = "bold 12px Microsoft YaHei";
+      ctx.fillText(m.name, 10, ym + 4);
+
+      const lbl = (chLabels && chLabels[m.key]) || "WAITING";
+      ctx.fillStyle = lbl.includes("UNKNOWN") ? "#f97316" : (lbl.includes("常亮") || lbl.includes("闪") ? m.color : "#64748b");
+      ctx.font = "bold 12px Consolas";
+      ctx.fillText(lbl, lp + pw + 10, ym + 4);
+
+      const pts = (timeline && timeline[m.key]) || [];
+      for (let j = 1; j < pts.length; j++) {
+        const [t0, v0] = pts[j - 1], [t1, v1] = pts[j];
+        const x0 = lp + pw * Math.max(0, Math.min(1, 1 + t0 / hist));
+        const x1 = lp + pw * Math.max(0, Math.min(1, 1 + t1 / hist));
+        if (v0 === null || v1 === null) {
+          ctx.strokeStyle = "#f97316"; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(x0, ym); ctx.lineTo(x1, ym); ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          const y0 = v0 === 1 ? yhi : ylo, y1 = v1 === 1 ? yhi : ylo;
+          if (v0 === 1) { ctx.fillStyle = m.bg; ctx.fillRect(x0, yhi, Math.max(1, x1 - x0), ylo - yhi); }
+          ctx.strokeStyle = m.color; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y0);
+          if (y0 !== y1) ctx.lineTo(x1, y1);
+          ctx.stroke();
+        }
+      }
+    });
+  }
+
+  function connectWS() {
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    const ws = new WebSocket(`${proto}://${location.host}/ws/telemetry`);
+    ws.onmessage = (ev) => {
+      const d = JSON.parse(ev.data);
+      if (d.engine_state === "loading" && !d.telemetry) {
+        document.getElementById("kDev").textContent = "加载中...";
+        document.getElementById("liveSummary").textContent = "⏳ 正在后台加载 OpenVINO Intel UHD 核显引擎 (YOLO11 + SCRFD + ArcFace)... 约2~5秒自动就绪";
+        return;
+      }
+      const t = d.telemetry || {};
+      document.getElementById("kFps").textContent = `${(t.fps || 0).toFixed(1)} FPS`;
+      document.getElementById("kLat").textContent = `${(t.total_ms || 0).toFixed(1)} (${(t.face_ms || 0).toFixed(0)}/${(t.signal_ms || 0).toFixed(0)}) ms`;
+      document.getElementById("kDev").textContent = `OpenVINO ${t.device || "--"}`;
+      document.getElementById("kSys").textContent = `${Math.round(t.cpu_percent || 0)}% / ${Math.round(t.ram_percent || 0)}% · ${d.employee_count || 0}人`;
+
+      const cam = d.camera_health || { ok: true, code: "OK" };
+      const badge = document.getElementById("camBadge");
+      badge.textContent = cam.ok ? "相机健康 (OK)" : `⚠ 相机异常: ${cam.code}`;
+      badge.style.color = cam.ok ? "#22c55e" : "#ef4444";
+
+      const lines = [];
+      if (d.faces && d.faces.length) {
+        d.faces.forEach(f => {
+          lines.push(f.status === "KNOWN"
+            ? `👤 [员工] ${f.employee_name}(${f.employee_id}) sim=${f.similarity.toFixed(3)}`
+            : `👤 [Track#${f.track_id}] ${f.status} (${f.quality_reason}) sim=${f.similarity.toFixed(3)}`);
+        });
+      } else lines.push("👤 人脸通道：当前画面无目标");
+
+      if (d.traffic_lights && d.traffic_lights.length) {
+        d.traffic_lights.forEach(tl => lines.push(`🚦 交通灯#${tl.track_id}: ${tl.confirmed_state} (conf=${tl.cls_score.toFixed(2)})`));
+      } else lines.push("🚦 交通信号灯：未检出或已关闭");
+
+      const chLabels = {};
+      if (d.stack_lights && d.stack_lights.length) {
+        const st = d.stack_lights[0];
+        lines.push(`🏭 塔灯[${st.machine_id}]: ${st.summary_label}`);
+        Object.entries(st.channels || {}).forEach(([k, ch]) => {
+          if (ch.state === "STEADY_ON") chLabels[k] = "常亮 ON";
+          else if (ch.state === "BLINK_SLOW") chLabels[k] = `慢闪 ${ch.blink_hz.toFixed(1)}Hz`;
+          else if (ch.state === "BLINK_FAST") chLabels[k] = `快闪 ${ch.blink_hz.toFixed(1)}Hz`;
+          else if (ch.state === "UNKNOWN") chLabels[k] = "UNKNOWN(遮挡)";
+          else chLabels[k] = "灭 OFF";
+        });
+      }
+      document.getElementById("liveSummary").textContent = lines.join("\n");
+      drawTimeline(d.timeline_snapshot, chLabels);
+    };
+    ws.onclose = () => setTimeout(connectWS, 1500);
+  }
+
+  async function applySource() {
+    const src = document.getElementById("selSource").value;
+    await fetch("/api/source", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({source: src}) });
+  }
+  async function applyCustomSource() {
+    const src = document.getElementById("customSource").value.trim();
+    if (!src) return;
+    await fetch("/api/source", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({source: src}) });
+  }
+  async function applyMode() {
+    const mode = document.getElementById("selMode").value;
+    await fetch("/api/mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({mode}) });
+  }
+  async function loadEvents() {
+    const res = await fetch("/api/events?limit=25");
+    const data = await res.json();
+    document.getElementById("eventBody").innerHTML = (data.events || []).map(e =>
+      `<tr><td>${e.time.split(" ")[1] || e.time}</td><td>${e.category}</td><td>${e.summary}</td></tr>`
+    ).join("");
+  }
+  async function openEnrollModal() {
+    document.getElementById("enrollModal").classList.add("open");
+    await loadEmployees();
+  }
+  function closeEnrollModal() { document.getElementById("enrollModal").classList.remove("open"); }
+  async function loadEmployees() {
+    const res = await fetch("/api/employees");
+    const data = await res.json();
+    document.getElementById("empBody").innerHTML = (data.employees || []).map(e =>
+      `<tr><td>${e.employee_id}</td><td>${e.name}</td><td>${e.department}</td><td>${e.template_count}</td><td>${e.enrolled_at}</td>
+       <td><button class="danger" onclick="delEmployee('${e.employee_id}')">删除</button></td></tr>`
+    ).join("");
+  }
+  async function submitEnroll() {
+    const fd = new FormData();
+    fd.append("employee_id", document.getElementById("empId").value.trim());
+    fd.append("name", document.getElementById("empName").value.trim());
+    fd.append("department", document.getElementById("empDept").value.trim());
+    fd.append("use_live_frame", document.getElementById("chkLive").checked ? "true" : "false");
+    fd.append("strict_quality", document.getElementById("chkStrict").checked ? "true" : "false");
+    const files = document.getElementById("empFiles").files;
+    for (let i = 0; i < files.length; i++) fd.append("files", files[i]);
+    const res = await fetch("/api/employees/enroll", { method: "POST", body: fd });
+    const data = await res.json();
+    const box = document.getElementById("enrollMsg");
+    box.textContent = data.message || JSON.stringify(data);
+    box.style.color = data.ok ? "#22c55e" : "#ef4444";
+    if (data.ok) { await loadEmployees(); }
+  }
+  async function delEmployee(empId) {
+    if (!confirm(`确定删除员工 ${empId}？`)) return;
+    await fetch(`/api/employees/${encodeURIComponent(empId)}`, { method: "DELETE" });
+    await loadEmployees();
+  }
+  async function exportEval() {
+    const btn = document.getElementById("btnEval");
+    btn.disabled = true; btn.textContent = "⏳ 压测生成中...";
+    try {
+      const res = await fetch("/api/eval/export", { method: "POST" });
+      const data = await res.json();
+      document.getElementById("evalCard").style.display = "block";
+      document.getElementById("evalInfo").textContent = `输出目录：${data.output_dir} | 生成时间：${data.generated_at}`;
+      document.getElementById("evalFigs").innerHTML = (data.figure_urls || []).map(u =>
+        `<a href="${u}" target="_blank"><img src="${u}" /></a>`
+      ).join("");
+    } finally {
+      btn.disabled = false; btn.textContent = "📊 导出论文 300DPI 图表";
+    }
+  }
+
+  connectWS();
+  loadEvents();
+  setInterval(loadEvents, 3000);
+</script>
+</body>
+</html>

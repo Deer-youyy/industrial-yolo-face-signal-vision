@@ -1,0 +1,49 @@
+# =============================================================================
+# Strict Public GitHub Repository Ignore Rules
+# Guarantees ZERO private face data, ZERO large/non-redistributable weights,
+# ZERO virtual envs/caches, and ZERO local camera snapshots are ever committed!
+# =============================================================================
+
+# Python & Local Virtual Environment / Caches
+.venv/
+.cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log
+.DS_Store
+Thumbs.db
+
+# Model Weights & OpenVINO Compiled GPU Caches (re-fetch via scripts/download_models.py)
+02_models/ov_cache/
+02_models/**/*.pt
+02_models/**/*.pth
+02_models/**/*.onnx
+02_models/**/*.xml
+02_models/**/*.bin
+02_models/**/*_openvino_model/
+02_models/yolo/*.yaml
+
+# Private Runtime Data, Employee Biometric DBs, Camera Snapshots, Datasets & Logs
+03_data/datasets/
+03_data/face_gallery/
+03_data/hard_examples/
+03_data/samples/
+03_data/logs/
+03_data/eval_reports/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.npz
+*.zip
+*.tar.gz
+*.parquet
+
+# Secrets / Environment Files
+.env
+.env.*
+*.pem
+*.key
+kaggle.json

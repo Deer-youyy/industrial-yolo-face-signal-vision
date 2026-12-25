@@ -1,0 +1,31 @@
+# Lean CPU PyTorch (install first via --index-url https://download.pytorch.org/whl/cpu)
+torch
+torchvision
+
+# Inference & Vision Core
+openvino>=2025.0
+onnx>=1.16
+onnxruntime>=1.19
+ultralytics>=8.3
+opencv-python>=4.10
+numpy>=1.26
+scipy>=1.13
+scikit-learn>=1.5
+Pillow>=10.4
+PyYAML>=6.0
+huggingface-hub>=0.25
+matplotlib>=3.9
+psutil>=6.0
+
+# Option A: Industrial Desktop UI
+PySide6>=6.7
+
+# Option B: Local Web Console
+fastapi>=0.115
+uvicorn>=0.32
+python-multipart>=0.0.12
+websockets>=13.0
+httpx>=0.27
+
+# Testing
+pytest>=8.3
