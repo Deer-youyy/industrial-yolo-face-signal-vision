@@ -494,9 +494,9 @@ def render_data_figures_1_to_8(run_soak: bool = False) -> Dict:
     job2 = json.loads((EVAL_DIR / "s2tld_job2_ablation.json").read_text(encoding="utf-8"))
     rows = [
         ("YOLO11s\n(默认增强)", job2[0]["mAP50"] * 100, job2[0]["mAP50_95"] * 100, job2[0]["per_class_ap50"]["green"] * 100, job2[0]["fatal_red_to_green"]),
-        ("YOLO11s\n(防毒化)", exp1["mAP50"] * 100, exp1["mAP50_95"] * 100, exp1["per_class_ap50"]["green"] * 100, 0),
-        ("YOLO11n\n(防毒化)", job2[1]["mAP50"] * 100, job2[1]["mAP50_95"] * 100, job2[1]["per_class_ap50"]["green"] * 100, job2[1]["fatal_red_to_green"]),
-        ("YOLOv8s\n(防毒化)", job2[2]["mAP50"] * 100, job2[2]["mAP50_95"] * 100, job2[2]["per_class_ap50"]["green"] * 100, job2[2]["fatal_red_to_green"]),
+        ("YOLO11s\n(语义约束)", exp1["mAP50"] * 100, exp1["mAP50_95"] * 100, exp1["per_class_ap50"]["green"] * 100, 0),
+        ("YOLO11n\n(语义约束)", job2[1]["mAP50"] * 100, job2[1]["mAP50_95"] * 100, job2[1]["per_class_ap50"]["green"] * 100, job2[1]["fatal_red_to_green"]),
+        ("YOLOv8s\n(语义约束)", job2[2]["mAP50"] * 100, job2[2]["mAP50_95"] * 100, job2[2]["per_class_ap50"]["green"] * 100, job2[2]["fatal_red_to_green"]),
         ("YOLO26s\n(NMS-Free)", job2[3]["mAP50"] * 100, job2[3]["mAP50_95"] * 100, job2[3]["per_class_ap50"]["green"] * 100, job2[3]["fatal_red_to_green"]),
     ]
     fig, ax = plt.subplots(figsize=(9.2, 4.55), dpi=300)

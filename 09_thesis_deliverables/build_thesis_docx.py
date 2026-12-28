@@ -55,6 +55,7 @@ CODE_IDENT_KEEP = {
     "is_disconnected", "test_industrial_vision_suite", "MACHINE_01",
     "CACHE_DIR", "tau_high", "tau_low", "video_feed", "face_embeddings",
     "emp_id", "created_at", "face_only", "traffic_only", "stack_only",
+    "industrial_bridge", "obs",
 }
 
 THEME_FONT_ATTRS = ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme")
@@ -309,9 +310,11 @@ def _render_prose_rich_runs(p, text: str, cn_font: str = "宋体", en_font: str 
             while r_ext < len(text) and (text[r_ext].isalnum() or text[r_ext] == "_"):
                 r_ext += 1
             word_whole = text[l_ext:r_ext]
+            word_clean = word_whole.rstrip(",")
             is_braced_math = m.group(3) is not None
             if (not is_braced_math) and (
                 word_whole in CODE_IDENT_KEEP
+                or word_clean in CODE_IDENT_KEEP
                 or base in CODE_IDENT_KEEP
                 or word_whole.count("_") >= 2
                 or full_tok.startswith("02_")
@@ -424,8 +427,12 @@ def _compute_smart_col_widths(headers: List[str], rows: List[List[str]]) -> List
         return [2.3, 5.4, 4.6, 3.2]
     if n == 4 and "工况编号" in headers[0]:
         return [5.2, 2.0, 2.9, 5.4]
+    if n == 5 and "代表文献" in headers[0]:
+        return [2.7, 2.9, 2.8, 2.4, 4.7]
+    if n == 6 and "OV-CPU" in headers[2]:
+        return [3.3, 2.7, 2.2, 2.4, 2.5, 2.4]
     if n == 9:
-        return [3.2, 1.2, 2.6, 1.4, 1.7, 1.2, 1.2, 1.6, 1.4]
+        return [3.9, 1.35, 1.4, 1.65, 1.35, 1.35, 1.35, 1.35, 1.8]
     if n == 7:
         return [3.6, 2.0, 1.7, 2.2, 2.2, 1.8, 2.0]
     if n == 6:
@@ -512,7 +519,7 @@ def _add_figure(doc, img_path: Path, caption: str, width_cm: float = 14.2) -> No
         raise FileNotFoundError(f"Missing required figure: {img_path}")
     if "confusion_matrix" in img_path.name:
         width_cm = 9.2
-    elif "fig0" in img_path.name or "fig9" in img_path.name:
+    elif any(k in img_path.name for k in ("fig0", "fig3_1", "fig3_2", "fig4_1", "fig4_2", "fig9")):
         width_cm = 14.5
 
     p_img = doc.add_paragraph()
@@ -532,6 +539,84 @@ def _add_figure(doc, img_path: Path, caption: str, width_cm: float = 14.2) -> No
     p_cap.paragraph_format.space_after = Pt(8)
     # Crisp SimHei Regular (or SimSun Regular) — ZERO faux-bold jagged strokes!
     _add_display_runs(p_cap, caption, cn_font="黑体", en_font="Times New Roman", size_pt=10.5, en_bold=True)
+
+
+def _add_algorithm_block(doc, title: str, inp: str, outp: str, steps: List[str]) -> None:
+    """IEEE TII / 《自动化学报》 Style Three-Line Structured Algorithm Pseudocode Frame."""
+    tbl = doc.add_table(rows=2, cols=1)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tbl.autofit = False
+    tblPr = tbl._tbl.tblPr
+    tblPr.append(
+        parse_xml(
+            f'<w:tblBorders {nsdecls("w")}>'
+            f'<w:top w:val="single" w:sz="12" w:space="0" w:color="{RULE_HEX}"/>'
+            f'<w:bottom w:val="single" w:sz="12" w:space="0" w:color="{RULE_HEX}"/>'
+            '<w:insideH w:val="none"/><w:insideV w:val="none"/><w:left w:val="none"/><w:right w:val="none"/>'
+            '</w:tblBorders>'
+        )
+    )
+    _apply_fixed_table_widths(tbl, [PRINTABLE_WIDTH_CM])
+
+    # Row 0: Algorithm Title with thin bottom rule (6 = 0.75pt)
+    c0 = tbl.rows[0].cells[0]
+    tbl.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+    c0._tc.get_or_add_tcPr().append(
+        parse_xml(f'<w:tcBorders {nsdecls("w")}><w:bottom w:val="single" w:sz="6" w:space="0" w:color="{RULE_HEX}"/></w:tcBorders>')
+    )
+    p0 = c0.paragraphs[0]
+    p0.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p0.paragraph_format.first_line_indent = Pt(0)
+    p0.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
+    p0.paragraph_format.space_before = Pt(3)
+    p0.paragraph_format.space_after = Pt(3)
+    p0.paragraph_format.keep_with_next = True
+    _add_display_runs(p0, title, cn_font="黑体", en_font="Times New Roman", size_pt=10.5, en_bold=True)
+
+    # Row 1: Input, Output & Numbered Pseudocode Lines
+    c1 = tbl.rows[1].cells[0]
+    tbl.rows[1]._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+    p_in = c1.paragraphs[0]
+    p_in.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_in.paragraph_format.first_line_indent = Pt(0)
+    p_in.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
+    p_in.paragraph_format.space_before = Pt(3)
+    p_in.paragraph_format.space_after = Pt(1.5)
+    _add_display_runs(p_in, "输入：", cn_font="黑体", size_pt=9.8)
+    _render_prose_rich_runs(p_in, inp, "宋体", "Times New Roman", 9.8)
+
+    p_out = c1.add_paragraph()
+    p_out.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_out.paragraph_format.first_line_indent = Pt(0)
+    p_out.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
+    p_out.paragraph_format.space_before = Pt(0)
+    p_out.paragraph_format.space_after = Pt(3)
+    _add_display_runs(p_out, "输出：", cn_font="黑体", size_pt=9.8)
+    _render_prose_rich_runs(p_out, outp, "宋体", "Times New Roman", 9.8)
+
+    kw_re = re.compile(r"(\b(?:if|then|else|for|do|and|or|is|return)\b)")
+    for line in steps:
+        pl = c1.add_paragraph()
+        pl.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        pl.paragraph_format.first_line_indent = Pt(0)
+        pl.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+        pl.paragraph_format.line_spacing = Pt(15.0)
+        pl.paragraph_format.space_before = Pt(0)
+        pl.paragraph_format.space_after = Pt(0)
+        for seg in kw_re.split(line):
+            if not seg:
+                continue
+            if kw_re.fullmatch(seg):
+                rk = pl.add_run(seg)
+                _set_run_font(rk, "Times New Roman", "Times New Roman", 9.5, bold=True)
+            else:
+                r = pl.add_run(seg)
+                _set_run_font(r, "宋体", "Times New Roman", 9.5, bold=False)
+
+    sp = doc.add_paragraph()
+    sp.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
+    sp.paragraph_format.space_before = Pt(0)
+    sp.paragraph_format.space_after = Pt(4)
 
 
 def _add_unnumbered_front_title(doc, title: str) -> None:
@@ -811,6 +896,8 @@ def build_hgnu_thesis() -> Dict[str, Any]:
             _add_omml_equation(doc, content[0], content[1])
         elif kind == "table":
             _add_three_line_table(doc, content[0], content[1], content[2])
+        elif kind == "algo":
+            _add_algorithm_block(doc, content[0], content[1], content[2], content[3])
         elif kind == "fig":
             _add_figure(doc, content[0], content[1])
 
@@ -844,7 +931,13 @@ def build_hgnu_thesis() -> Dict[str, Any]:
     )
 
     out_docx = OUT_DIR / "黄冈师范学院_本科毕业论文_精排终版.docx"
-    doc.save(str(out_docx))
+    saved_primary = out_docx
+    try:
+        doc.save(str(out_docx))
+    except PermissionError:
+        saved_primary = OUT_DIR / "黄冈师范学院_本科毕业论文_顶刊精排终版.docx"
+        doc.save(str(saved_primary))
+        print(f"[WARN] Primary file locked by Office; saved cleanly to {saved_primary}")
     for mirror_name in ("毕业论文_标准学术排版_终版.docx", "毕业论文完整正文_带高清图表.docx"):
         try:
             doc.save(str(OUT_DIR / mirror_name))
@@ -882,6 +975,10 @@ def build_hgnu_thesis() -> Dict[str, Any]:
             for rw in rws:
                 md_lines.append("| " + " | ".join(str(x) for x in rw) + " |")
             md_lines.append("")
+        elif kind == "algo":
+            title, inp, outp, stps = content
+            md_lines.append(f"\n**{title}**\n")
+            md_lines.append(f"- 输入：{inp}\n- 输出：{outp}\n```text\n" + "\n".join(stps) + "\n```\n")
         elif kind == "fig":
             md_lines.append(f"\n![{content[1]}](../docs/figures/{content[0].name})\n*{content[1]}*\n")
 
@@ -923,10 +1020,11 @@ def build_hgnu_thesis() -> Dict[str, Any]:
     expected_order = list(range(1, len(data["references"]) + 1))
 
     audit = {
-        "docx_path": str(out_docx),
+        "docx_path": str(saved_primary),
         "sections_count": len(doc.sections),
         "figures_embedded": sum(1 for k, _ in data["blocks"] if k == "fig"),
         "tables_count": sum(1 for k, _ in data["blocks"] if k == "table") + 2,
+        "algorithms_count": sum(1 for k, _ in data["blocks"] if k == "algo"),
         "native_omml_equations": sum(1 for k, _ in data["blocks"] if k == "omml"),
         "references_count": len(data["references"]),
         "chinese_char_count": cn_chars,

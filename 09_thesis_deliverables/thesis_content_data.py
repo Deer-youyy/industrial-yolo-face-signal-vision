@@ -37,6 +37,7 @@ def load_real_metrics() -> Dict[str, Any]:
         "sig": _rd(EVAL_DIR / "signal_eval_real.json"),
         "soak": _rd(EVAL_DIR / "soak_stability_metrics.json"),
         "adv": _rd(EVAL_DIR / "advanced_industrial_benchmarks.json"),
+        "prec": _rd(EVAL_DIR / "export_precision_verification.json"),
         "hw": hw_raw,
         "y26": y26,
     }
@@ -58,6 +59,7 @@ def build_thesis_structure() -> Dict[str, Any]:
     sig = m["sig"]
     soak = m["soak"]
     adv = m["adv"]
+    prec = m["prec"]
     hw = m["hw"]
     y26 = m["y26"]
 
@@ -114,16 +116,16 @@ def build_thesis_structure() -> Dict[str, Any]:
     }
 
     abstract_cn = (
-        "在现代制造车间关键工位及封闭工业园区出入口，作业安全管控往往同时依赖人员 1:N 身份核验与信号灯状态监测两类视觉信息。大量存量产线机台未开放可编程逻辑控制器（PLC）通信接口，且工业现场普通计算机普遍未配置独立图形处理器（GPU），在无独立显卡的 x86 终端上同时实现高精度员工人脸核验、道路交通信号灯识别与机台三色塔灯状态监测仍面临算法耦合冲突与算力瓶颈。\n"
-        "针对上述工程问题，本文设计并实现了一套面向无独立显卡 PC 平台的解耦式多目标视觉检测与身份核验系统。系统首先从网络输出异构性与数据增强冲突机理出发，规避单目标检测器合并训练带来的负迁移，构建由独立拉流容错层、OpenVINO 核显异构双分支推理层及共享核心双端交互层组成的三层系统架构。在人脸分支中，采用基于 ONNX 与 OpenVINO 的轻量化部署方式直接运行 SCRFD-10G 与 ArcFace-R50，引入融合几何尺寸、拉普拉斯清晰度、五点偏航比与曝光度的四维质量门控、Umeyama 仿射对齐、ByteTrack 隔帧轨迹关联及多帧质量加权特征融合，并结合双阈值与 Top-1/Top-2 余弦间隔拦截未注册人员。在信号灯分支中，道路交通灯部分采用禁用色相偏移与空间翻转的语义约束增强策略，级联二阶段 MobileNetV3 细分类、夜间过曝外环光晕核验及 300 ms 迟滞防抖状态机；工业三色塔灯部分构建三通道独立 Sigmoid 多标签网络覆盖全部 8 种多灯同亮状态，并针对发光二极管脉宽调制（PWM）频闪与帧率波动设计基于单调时间戳的 2.4 s 滑动窗状态机，在物理遮挡超过 1.0 s 时触发故障导向安全回退状态 UNKNOWN。\n"
-        f"在 Intel i5-1340P 与集成 UHD 显卡平台上的实验结果表明：OpenVINO 核显加速使各神经网络较 CPU 后端提速 2.67 倍至 11.14 倍，6 模型协同连续运行 450 帧的中位处理延迟为 {soak_p50:.1f} ms（均速 {soak_fps:.1f} FPS），进程常驻物理内存漂移 {soak_drift:+.2f} MB（{soak_pct:+.2f}%）。在上海交通大学 S2TLD 1080p 测试集上，语义约束微调的 YOLO11s 取得 {y11s_m50:.2f}% 的 mAP@0.5 且红灯误判绿灯为 0 次，二阶段细分类准确率达 {tl_acc:.2f}%；开启默认增强的对照组绿灯 AP@0.5 降至 {e2.get('per_class_ap50',{}).get('green',0.8441)*100:.2f}% 并产生 1 例红灯误判绿灯。在 LFW 开放集 1:N 消融实验中，五点对齐与四维质量门控将等错率（EER）由 {t1.get('eer_percent',2.333):.3f}% 降低至 {t3.get('eer_percent',0.394):.3f}%。在工业塔灯测试中，定位 mAP@0.5 达 {st_m50:.2f}%，8 组合多标签匹配率与 6 工况时序状态机稳态准确率均为 100.0%。进阶压力测试进一步表明，单台无独显核显终端可在 4 路并发下保持塔灯单路 18.0 FPS 实时采样，且外环光晕双确认使极端白芯过曝场景灯色准确率稳定在 100.0%。系统同步交付 PySide6 桌面端与离线 FastAPI Web 控制台，预留标准 16 位保持寄存器映射接口，并通过全部 15 项自动化回归测试。"
+        "在制造车间关键工位与封闭工业园区出入口，现场安全管控常需同步感知人员 1:N 身份核验与信号灯状态两类视觉信息。大量存量产线机台未开放 PLC 通信接口，且普通工业计算机未配置独立 GPU，在无独显 x86 终端上协同运行高精度员工人脸核验、道路交通信号灯识别与机台三色塔灯监测仍受限于算法耦合冲突与算力瓶颈。\n"
+        "针对上述问题，本文设计并实现了一套面向无独显 PC 的解耦式多目标视觉检测与身份核验系统。系统从输出头异构性与增强冲突机理出发，规避单模型合练负迁移，构建多源容错采集层、OpenVINO 核显双分支推理层及共享核心双端交互层三层架构。人脸分支通过 OpenVINO 直载 SCRFD-10G 与 ArcFace-R50，引入四维质量门控、Umeyama 对齐、ByteTrack 隔帧关联、多帧加权融合及双阈值与 Top-2 间隔开放集拒识。信号灯分支中，道路交通灯采用禁用色相偏移与空间翻转的语义约束增强，级联二阶段 MobileNetV3、夜间外环光晕核验及 300 ms 防抖状态机；工业三色塔灯构建三通道独立 Sigmoid 多标签网络覆盖全部 8 种亮灭组合，结合单调时间戳 2.4 s 滑动窗状态机吸收 110 ms 内 PWM 频闪，并在遮挡超 1.0 s 时回退至安全态 UNKNOWN。\n"
+        f"在 Intel i5-1340P 与集成 UHD 显卡平台实测表明：OpenVINO 核显使各模型较 CPU 提速 2.67×～11.14×，6 模型连续运行 450 帧中位延迟 {soak_p50:.1f} ms（{soak_fps:.1f} FPS），内存漂移 {soak_drift:+.2f} MB（{soak_pct:+.2f}%）。S2TLD 1080p 测试集上，语义约束 YOLO11s 达 {y11s_m50:.2f}% mAP@0.5 且红误判绿为 0 次，二阶段细分类达 {tl_acc:.2f}%；对照组默认增强使绿灯 AP@0.5 降至 {e2.get('per_class_ap50',{}).get('green',0.8441)*100:.2f}% 并出现 1 例红误判绿。LFW 开放集 1:N 消融中，五点对齐与质量门控将 EER 由 {t1.get('eer_percent',2.333):.3f}% 降至 {t3.get('eer_percent',0.394):.3f}%。工业塔灯定位 mAP@0.5 达 {st_m50:.2f}%，8 组合匹配率与 6 工况状态机稳态准确率均为 100.0%，核显 4 路并发可保持单路 18.0 FPS，光晕双确认使极端白芯过曝准确率维持 100.0%。系统同步交付 PySide6 桌面端与离线 Web 控制台，预留 16 位寄存器映射接口，15 项自动化回归测试全部通过。"
     )
     keywords_cn = "目标检测；YOLO11；1:N 人脸核验；交通信号灯；工业三色塔灯；多标签分类；时序状态机；OpenVINO"
 
     abstract_en = (
-        "Key workstations in manufacturing facilities and entry checkpoints in industrial parks frequently require concurrent visual perception for 1:N employee identity verification and signal-light monitoring. Because legacy production equipment often lacks open Programmable Logic Controller (PLC) communication protocols and standard industrial PCs rarely incorporate discrete NVIDIA GPUs, executing high-accuracy face verification alongside road traffic light recognition and three-tier stack-light monitoring on a single CPU/iGPU host remains constrained by multi-task conflicts and limited compute resources.\n"
-        "This thesis designs and implements a decoupled multi-target visual detection and identity verification system tailored for standard PCs without discrete GPUs. After analyzing output-head heterogeneity and data-augmentation interference in joint single-model training, a three-layer architecture is developed, comprising a fault-tolerant video ingestion layer, an OpenVINO iGPU dual-branch inference layer, and a shared-engine dual-interface layer. For the face branch, SCRFD-10G and ArcFace-R50 ONNX models are executed directly on OpenVINO without native C++ build dependencies, integrating a four-dimensional quality gate (scale, normalized Laplacian sharpness, five-point yaw ratio, and illumination), Umeyama affine alignment, ByteTrack stride-2 tracking, quality-weighted multi-frame feature fusion, and a dual-threshold plus Top-1/Top-2 margin open-set decision rule. For road traffic lights, hue jitter and spatial flips are disabled during training, followed by two-stage MobileNetV3 classification, outer-ring chromatic halo verification under nighttime overexposure, and a 300 ms hysteresis debounce state machine. For industrial three-tier stack lights, a three-channel Sigmoid multi-label network captures all eight simultaneous lamp combinations, coupled with a monotonic-timestamp 2.4 s sliding-window state machine that suppresses sub-110 ms PWM flicker glitches and enforces a fail-safe UNKNOWN fallback when physical occlusion exceeds 1.0 s.\n"
-        f"Evaluations on an Intel Core i5-1340P host with integrated Intel UHD Graphics demonstrate 2.67x to 11.14x OpenVINO GPU speedups over CPU backends. Across a 450-frame continuous stability test with all six models active, end-to-end median latency reaches {soak_p50:.1f} ms ({soak_fps:.1f} FPS average) with {soak_drift:+.2f} MB ({soak_pct:+.2f}%) resident memory drift. On the S2TLD 1080p traffic-light test set, semantically constrained YOLO11s achieves {y11s_m50:.2f}% mAP@0.5 with zero fatal red-to-green misclassifications and {tl_acc:.2f}% second-stage accuracy, whereas default augmentations lower green-light AP@0.5 to {e2.get('per_class_ap50',{}).get('green',0.8441)*100:.2f}% and cause one red-to-green error. On the LFW open-set 1:N benchmark (150 enrolled employees vs. 300 unseen impostors), five-point alignment and four-dimensional quality gating reduce EER from {t1.get('eer_percent',2.333):.3f}% to {t3.get('eer_percent',0.394):.3f}%. Industrial stack-light localization achieves {st_m50:.2f}% mAP@0.5, with 100.0% multi-label exact match across all eight states and 100.0% steady-state FSM accuracy across six operational scenarios. Both a PySide6 desktop workstation and an offline FastAPI web console share the unified core engine, expose an optional 16-bit industrial holding-register adapter, and pass all 15 automated regression tests."
+        "Key workstations and checkpoints in industrial sites require concurrent 1:N employee identity verification and signal-light monitoring. Because legacy equipment lacks open PLC interfaces and standard industrial PCs lack discrete GPUs, running face verification alongside traffic-light and stack-light monitoring on one CPU/iGPU host faces task conflicts and compute bottlenecks.\n"
+        "This thesis builds a decoupled multi-target visual detection and verification system for GPU-free PCs. Avoiding negative transfer in joint single-model training, a three-layer architecture integrates fault-tolerant ingestion, OpenVINO iGPU dual-branch inference, and a shared dual-interface layer. The face branch runs SCRFD-10G and ArcFace-R50 ONNX directly on OpenVINO with a 4D quality gate, Umeyama alignment, ByteTrack stride-2 tracking, quality-weighted fusion, and dual-threshold plus Top-2 margin rejection. For traffic lights, hue jitter and spatial flips are disabled, cascading MobileNetV3, outer-ring halo verification, and a 300 ms debounce FSM. For stack lights, a 3-channel Sigmoid network covers all eight lamp combinations, paired with a monotonic-timestamp 2.4 s FSM that absorbs sub-110 ms PWM flicker and enforces fail-safe UNKNOWN fallback upon occlusion over 1.0 s.\n"
+        f"On an Intel i5-1340P host with UHD Graphics, OpenVINO GPU achieves 2.67x–11.14x speedups over CPU backends. Across 450 continuous six-model frames, median latency is {soak_p50:.1f} ms ({soak_fps:.1f} FPS) with {soak_drift:+.2f} MB ({soak_pct:+.2f}%) memory drift. On S2TLD 1080p, constrained YOLO11s achieves {y11s_m50:.2f}% mAP@0.5 with zero red-to-green errors and {tl_acc:.2f}% second-stage accuracy, while default augmentations reduce green AP@0.5 to {e2.get('per_class_ap50',{}).get('green',0.8441)*100:.2f}% with one fatal error. On LFW open-set 1:N testing, alignment and quality gating cut EER from {t1.get('eer_percent',2.333):.3f}% to {t3.get('eer_percent',0.394):.3f}%. Stack-light localization attains {st_m50:.2f}% mAP@0.5 with 100.0% 8-state multi-label and 6-scenario FSM accuracy. Both PySide6 desktop and offline FastAPI web interfaces share the core engine, expose an optional 16-bit register adapter, and pass all 15 tests."
     )
     keywords_en = "Object Detection; YOLO11; 1:N Face Verification; Traffic Light Recognition; Industrial Stack Light; Multi-Label Classification; Finite State Machine; OpenVINO"
 
@@ -144,34 +146,64 @@ def build_thesis_structure() -> Dict[str, Any]:
 
     s2tld_table_rows = [
         [
-            "YOLO11s（默认增强对照）", "9.46", "否（hsv_h=0.015, fliplr=0.5）",
+            "YOLO11s（默认增强对照）", "9.46",
             f"{e2.get('mAP50',0.9279)*100:.2f}", f"{e2.get('mAP50_95',0.4436)*100:.2f}",
-            f"{e2.get('precision',0.9377)*100:.2f}", f"{e2.get('recall',0.9358)*100:.2f}",
-            f"{e2.get('per_class_ap50',{}).get('green',0.8441)*100:.2f}", str(e2.get("fatal_red_to_green", 1)),
+            f"{e2.get('per_class_ap50',{}).get('red',0.9451)*100:.2f}",
+            f"{e2.get('per_class_ap50',{}).get('yellow',1.0)*100:.2f}",
+            f"{e2.get('per_class_ap50',{}).get('green',0.8441)*100:.2f}",
+            f"{e2.get('per_class_ap50',{}).get('off',0.9225)*100:.2f}",
+            str(e2.get("fatal_red_to_green", 1)),
         ],
         [
-            "YOLO11s（语义约束增强）", "9.46", "是（hsv_h=0, flip=0）",
-            f"{y11s_m50:.2f}", f"{y11s_m95:.2f}", f"{y11s_p:.2f}", f"{y11s_r:.2f}", f"{y11s_g:.2f}", "0",
+            "YOLO11s（语义约束增强）", "9.46",
+            f"{y11s_m50:.2f}", f"{y11s_m95:.2f}",
+            f"{exp1.get('per_class_ap50',{}).get('red',0.9354)*100:.2f}",
+            f"{exp1.get('per_class_ap50',{}).get('yellow',1.0)*100:.2f}",
+            f"{y11s_g:.2f}",
+            f"{exp1.get('per_class_ap50',{}).get('off',0.9361)*100:.2f}",
+            "0",
         ],
         [
-            "YOLO11n（轻量约束增强）", "2.62", "是（hsv_h=0, flip=0）",
+            "YOLO11n（轻量约束增强）", "2.62",
             f"{e3.get('mAP50',0.9435)*100:.2f}", f"{e3.get('mAP50_95',0.4301)*100:.2f}",
-            f"{e3.get('precision',0.9511)*100:.2f}", f"{e3.get('recall',0.9218)*100:.2f}",
-            f"{e3.get('per_class_ap50',{}).get('green',0.8912)*100:.2f}", str(e3.get("fatal_red_to_green", 0)),
+            f"{e3.get('per_class_ap50',{}).get('red',0.9357)*100:.2f}",
+            f"{e3.get('per_class_ap50',{}).get('yellow',1.0)*100:.2f}",
+            f"{e3.get('per_class_ap50',{}).get('green',0.8912)*100:.2f}",
+            f"{e3.get('per_class_ap50',{}).get('off',0.9473)*100:.2f}",
+            str(e3.get("fatal_red_to_green", 0)),
         ],
         [
-            "YOLOv8s（跨代约束增强）", "11.17", "是（hsv_h=0, flip=0）",
+            "YOLOv8s（跨代约束增强）", "11.17",
             f"{e4.get('mAP50',0.9497)*100:.2f}", f"{e4.get('mAP50_95',0.4779)*100:.2f}",
-            f"{e4.get('precision',0.9501)*100:.2f}", f"{e4.get('recall',0.9487)*100:.2f}",
-            f"{e4.get('per_class_ap50',{}).get('green',0.9038)*100:.2f}", str(e4.get("fatal_red_to_green", 0)),
+            f"{e4.get('per_class_ap50',{}).get('red',0.9390)*100:.2f}",
+            f"{e4.get('per_class_ap50',{}).get('yellow',1.0)*100:.2f}",
+            f"{e4.get('per_class_ap50',{}).get('green',0.9038)*100:.2f}",
+            f"{e4.get('per_class_ap50',{}).get('off',0.9561)*100:.2f}",
+            str(e4.get("fatal_red_to_green", 0)),
         ],
         [
-            "YOLO26s（NMS-Free）", "10.01", "是（hsv_h=0, flip=0）",
+            "YOLO26s（NMS-Free）", "10.01",
             f"{e5.get('mAP50',0.9390)*100:.2f}", f"{e5.get('mAP50_95',0.4617)*100:.2f}",
-            f"{e5.get('precision',0.9428)*100:.2f}", f"{e5.get('recall',0.9409)*100:.2f}",
-            f"{e5.get('per_class_ap50',{}).get('green',0.9113)*100:.2f}", str(e5.get("fatal_red_to_green", 0)),
+            f"{e5.get('per_class_ap50',{}).get('red',0.9213)*100:.2f}",
+            f"{e5.get('per_class_ap50',{}).get('yellow',1.0)*100:.2f}",
+            f"{e5.get('per_class_ap50',{}).get('green',0.9113)*100:.2f}",
+            f"{e5.get('per_class_ap50',{}).get('off',0.9235)*100:.2f}",
+            str(e5.get("fatal_red_to_green", 0)),
         ],
     ]
+
+    prec_rows = []
+    for item in prec.get("models", []):
+        c_mae = item["ov_cpu"]["mae"]
+        g_mae = item["ov_gpu"]["mae"]
+        prec_rows.append([
+            item["model"],
+            item["input_shape"],
+            f"{c_mae:.2e}" if c_mae > 0 else "0.00e+00",
+            f"{item['ov_cpu']['cosine_sim']:.6f}",
+            f"{g_mae:.2e}",
+            f"{item['ov_gpu']['cosine_sim']:.6f}",
+        ])
 
     hw_table_rows = [
         ["YOLO11n（COCO 基线）", "640×640", "—", f"{hw_y11n_cpu:.2f}", f"{hw_y11n_gpu:.2f}", f"{hw_y11n_cpu / hw_y11n_gpu:.2f}×"],
@@ -202,7 +234,18 @@ def build_thesis_structure() -> Dict[str, Any]:
         ("p", "尽管上述单项技术已相对成熟，但在工业厂区 1:N 开放集身份核验部署中仍面临两项实际瓶颈：其一，当系统需要以极低误识率（如 FAR ≤ 0.1%）拒绝未注册外来人员时，单一相似度阈值对运动模糊和大侧脸样本较为敏感，需要结合 Meng 等[17]所倡导的人脸质量评估思想在特征比对前实施多维质量门控，并辅以 Top-1 与 Top-2 候选间隔约束；其二，部分主流开源人脸库在 Windows 环境下依赖本地 C++ 编译器构建扩展模块，增加了现场普通工控机的部署维护难度。"),
 
         ("h3", "1.2.3 面向边缘计算平台的异构视觉部署"),
-        ("p", "对于未配备独立 GPU 的 x86 工业终端，推理引擎的底层硬件调度能力直接决定系统能否实用。Intel OpenVINO 工具套件[18]支持将 PyTorch 与 ONNX 模型转换为中间表示（IR），通过算子融合、FP16 半精度压缩及面向 Intel 集成显卡的 OpenCL 内核编译，在不增加额外硬件采购成本的前提下充分释放核显并行计算能力。近年来，面向真实制造场景的工业信息学研究越来越关注算法精度之外的工程运维维度，例如 Chu 等[19]在氢储罐制造缺陷视觉检测研究中强调了复杂工厂光照域偏移、边缘推理延迟与系统可靠性的联合权衡。相比之下，目前许多高校毕业设计作品仍停留在离线单图脚本或单进程阻塞式演示程序阶段，缺少从多源采集容错、核显异步调度、双形态交互界面到长时稳定性与自动化测试的完整工程实现。"),
+        ("p", "对于未配备独立 GPU 的 x86 工业终端，推理引擎的底层硬件调度能力直接决定系统能否实用。Intel OpenVINO 工具套件[18]支持将 PyTorch 与 ONNX 模型转换为中间表示（IR），通过算子融合、FP16 半精度压缩及面向 Intel 集成显卡的 OpenCL 内核编译，在不增加额外硬件采购成本的前提下充分释放核显并行计算能力。近年来，面向真实制造场景的工业信息学研究越来越关注算法精度之外的工程运维维度，例如 Chu 等[19]在氢储罐制造缺陷视觉检测研究中强调了复杂工厂光照域偏移、边缘推理延迟与系统可靠性的联合权衡。相比之下，目前许多高校毕业设计作品仍停留在离线单图脚本或单进程阻塞式演示程序阶段，缺少从多源采集容错、核显异步调度、双形态交互界面到长时稳定性与自动化测试的完整工程实现。表 1-1 系统梳理了上述代表性研究与本文方案在核心任务、抗干扰机理及边缘部署方面的差异。"),
+        ("table", (
+            "表1-1 国内外相关视觉检测与身份核验代表性方法综合对比",
+            ["代表文献 / 方法", "核心感知任务", "时序抗抖与遮挡防护", "无独显边缘部署", "主要特点与局限性"],
+            [
+                ["YOLO 系列 [3, 4]", "通用单阶段目标检测", "单帧输出，无状态机", "支持 ONNX/OpenVINO", "精度与速度均衡，但默认增强易破坏信号灯色相先验"],
+                ["BSTLD / 两阶段 [6, 8]", "道路小目标交通信号灯", "卡尔曼/地图先验跟踪", "多基于独立 GPU", "二阶段细分类精度高，但未覆盖多灯同亮工业塔灯"],
+                ["SCRFD + ArcFace [10, 12, 17]", "人脸检测对齐与度量学习", "单帧质量评估或无跟踪", "Windows 依赖编译环境", "特征区分度优异，开放集落地需结合多帧融合与拒识间隔"],
+                ["工业缺陷视觉 [19]", "产线工件表面缺陷检测", "单帧或静态工位触发", "关注延迟与域偏移", "工程可靠性分析充分，但未涉及人员与信号灯双任务协同"],
+                ["本文解耦协同系统", "1:N 人脸 + 交通灯 + 塔灯", "双阈值跟踪 + 抗 PWM FSM", "Intel UHD 核显 21.4 FPS", "双分支解耦规避负迁移，闭环交付桌面与离线 Web 双端"],
+            ],
+        )),
 
         ("h2", "1.3 本文主要研究内容与结构安排"),
         ("p", "针对工业车间与厂区出入口并发存在的 1:N 员工人脸核验、道路交通信号灯识别及工业机台三色塔灯监测需求，本文在无独立显卡的普通 x86 笔记本（Intel Core i5-1340P + 16 GB 内存 + Intel UHD 核显）上完成从算法建模、云端训练消融、本地核显加速部署到双形态软件开发的全链路研究与验证。主要研究内容归纳如下："),
@@ -210,7 +253,7 @@ def build_thesis_structure() -> Dict[str, Any]:
         ("p", "（2）开放集 1:N 员工人脸核验算法实现：基于 ONNX 与 OpenVINO 直接加载 SCRFD-10G 与 ArcFace-R50，构建四维人脸质量评估、Umeyama 仿射对齐、ByteTrack 隔帧预测与多帧质量加权特征融合流水线，并设计双阈值与候选间隔联合判据及入库防重检逻辑。"),
         ("p", "（3）双域信号灯感知与时序状态机建模：针对道路交通灯制定禁用色相偏移与空间翻转的语义约束增强策略，级联二阶段 MobileNetV3 细分类、夜间外环光晕核验与 300 ms 迟滞防抖状态机；针对工业三色塔灯构建三通道独立 Sigmoid 多标签分类网络与抗 PWM 频闪的单调时间戳滑动窗状态机，实现全部 8 种多灯同亮组合识别、快慢闪频率测算及物理遮挡安全回退。"),
         ("p", "（4）核显加速优化与双形态软件交付：解决核显冷启动编译缓存、中文局部贴片渲染及非阻塞启动问题，基于同一核心引擎同步开发 PySide6 工业桌面软件与离线 FastAPI Web 控制台，并在 S2TLD、LFW、6 工况工业塔灯及 450 帧连续稳定性基准上开展全面定量评估与失效复盘。"),
-        ("p", "全文共分六章：第 1 章介绍课题背景、工程意义、国内外研究进展及主要工作；第 2 章论证系统需求指标、解耦架构、数据存储结构与开源合规方案；第 3 章详细推导三大视觉感知模块的数学模型与状态机设计；第 4 章阐述 OpenVINO 核显优化与双端软件工程实现；第 5 章给出跨代模型对比、消融实验、硬件基准、连续稳定性测试及边界失效分析；第 6 章总结全文成果并客观展望后续改进方向。"),
+        ("p", "全文共分六章：第 1 章阐述研究背景、国内外进展及主要内容；第 2 章设计系统指标、解耦架构与数据存储模式；第 3 章推导三大视觉感知算法与时序状态机；第 4 章实现核显优化与双形态软件；第 5 章给出全量消融、压力与失效分析；第 6 章总结成果并展望后续优化方向。"),
 
         # =====================================================================
         # CHAPTER 2
@@ -296,7 +339,8 @@ def build_thesis_structure() -> Dict[str, Any]:
         ("p", "式中：N 为训练批大小；θ_{y_i} 为第 i 个样本归一化特征向量与真实类别中心权重向量之间的夹角（单位：rad）；m 为加性角度间隔超参数；s 为特征超球面半径缩放系数。角度间隔约束促使同身份特征在单位超球面上紧密聚拢，不同身份之间维持清晰的角度边界，适配开放集 1:N 检索任务。"),
         ("p", "为克服单帧识别带来的标签闪烁并降低实时算力开销，系统结合卡尔曼滤波预测[16]实现两阶段 ByteTrack 多目标跟踪器[15]，设置隔帧检测步长 detect_every_n_frames = 2，在跳过检测的中间帧由卡尔曼运动模型外推人脸框，使 SCRFD 检测耗时减少约 50%。对每条活跃轨迹 track_id 维护最近 K = 5 帧合格人脸的特征与质量队列 {(e_k, q_k)}，按式（3-4）计算质量加权 L2 归一化融合特征 ē，与内存中的注册员工多模板特征矩阵执行内积运算，求得 Top-1 相似度 s_1、对应工号 id_1 及次高不同员工相似度 s_2，执行双阈值与候选间隔联合判定："),
         ("omml", ("3-4", "(3-4)")),
-        ("p", "式中：e_k ∈ ℝ⁵¹² 为第 k 帧提取的单位长度人脸特征向量；q_k 为式（3-2）计算的质量标量；τ_high 为高确认阈值；δ_margin 为 Top-1 与 Top-2 候选员工之间的最小安全间隔。当 s_1 < τ_low 时明确判为未注册陌生人 UNKNOWN；落入 [τ_low, τ_high) 灰区或候选间隔不足时输出 PENDING 等待后续清晰帧确认；连续命中 confirm_hits = 2 次锁定为 KNOWN 后，系统进入身份保持态并每 15 帧复检一次，大幅节省特征提取算力。同时在员工注册入库弹窗中内置防重检逻辑（duplicate_enroll_threshold = 0.62），防止同一员工被误录入不同工号。人脸核验分支关键参数汇总于表 3-1。"),
+        ("p", "式中：e_k ∈ ℝ⁵¹² 为第 k 帧提取的单位长度人脸特征向量；q_k 为式（3-2）计算的质量标量；τ_high 为高确认阈值；δ_margin 为 Top-1 与 Top-2 候选员工之间的最小安全间隔。当 s_1 < τ_low 时明确判为未注册陌生人 UNKNOWN；落入 [τ_low, τ_high) 灰区或候选间隔不足时输出 PENDING 等待后续清晰帧确认；连续命中 confirm_hits = 2 次锁定为 KNOWN 后，系统进入身份保持态并每 15 帧复检一次，大幅节省特征提取算力。同时在员工注册入库弹窗中内置防重检逻辑（duplicate_enroll_threshold = 0.62），防止同一员工被误录入不同工号。开放集 1:N 员工人脸核验完整执行流程如图 3-1 所示，关键参数汇总于表 3-1。"),
+        ("fig", (FIG_DIR / "fig3_1_face_pipeline_flowchart.png", "图3-1 开放集 1:N 员工人脸核验与 ByteTrack 多帧融合算法流程图")),
         ("table", (
             "表3-1 开放集 1:N 人脸核验与四维质量门控核心参数配置",
             ["参数模块", "配置键名", "设定值", "物理含义与工程依据"],
@@ -338,7 +382,27 @@ def build_thesis_structure() -> Dict[str, Any]:
         ("p", "工业 LED 警示塔灯内部常采用 50 Hz/100 Hz 交流整流或脉宽调制（PWM）恒流驱动，其光强随时间呈周期性方波调制。当工业相机的卷帘快门曝光时间 T_exp 短于或未对齐 PWM 周期 T_pwm 时，就会产生采样混叠现象：即使人眼观察灯体处于持续常亮状态，相机仍会每隔数秒偶然捕获到 1 帧极短暂（约 30～80 ms）的暗帧“假熄灭”。此外，在多任务并发运行的普通 PC 上，系统处理帧率可能因后台任务调度在 12～28 FPS 间波动，导致传统“按连续帧数计数”的闪烁检测方法彻底失准。"),
         ("p", "针对上述采样混叠与帧率抖动双重干扰，本文为每层灯独立设计基于操作系统高精度单调时钟（time.perf_counter()）的有限状态机 StackLightChannelFSM。状态机维护时长 W = 2.40 s 的滑动观测时间窗，并将相邻相同逻辑状态合并为区间游程 [s_k, t_{k,start}, t_{k,end}]。第一阶段执行瞬态毛刺吸收滤波：凡被两侧相同状态夹在中间且持续时长 Δt_k < τ_glitch（110 ms）的游程，均视为 PWM 单帧频闪或瞬间反光噪点，自动吸收并入相邻游程，不计入状态跳变。第二阶段在清洗后的游程序列上统计总有效时长 T_valid、亮灯占空比 D 以及确认上升沿（OFF→ON）时刻序列 {t_1^↑, t_2^↑, ..., t_M^↑}，当有效跳变次数 ≥ 3 次且占空比处于 [0.15, 0.85] 区间时，按式（3-8）测算闪烁频率 f_blink："),
         ("omml", ("3-8", "(3-8)")),
-        ("p", "式中：D 为滑动窗内亮灯时间占比（无量纲）；t_1^↑ 与 t_M^↑ 分别为窗口内首个与末个确认上升沿的单调时间戳（单位：秒）；f_blink 为测算闪烁频率（单位：Hz）。状态机具体状态跃迁判决规则与核心参数分别汇总于表 3-2 与表 3-3。"),
+        ("p", "式中：D 为滑动窗内亮灯时间占比（无量纲）；t_1^↑ 与 t_M^↑ 分别为窗口内首个与末个确认上升沿的单调时间戳（单位：秒）；f_blink 为测算闪烁频率（单位：Hz）。单通道有限状态机的完整状态转移关系如图 3-2 所示，形式化更新过程见算法 3-1，核心参数与状态转移判据分别汇总于表 3-2 与表 3-3。"),
+        ("fig", (FIG_DIR / "fig3_2_stack_fsm_state_diagram.png", "图3-2 单通道工业三色塔灯抗 PWM 频闪有限状态机状态转移图")),
+        ("algo", (
+            "算法 3-1 单通道工业三色塔灯抗 PWM 频闪单调时间戳状态机更新算法",
+            "当前通道二值观测 obs ∈ {0, 1, None}（遮挡时为 None），操作系统单调时间戳 t_now（s）",
+            "确认灯态 S_out ∈ {UNKNOWN, OFF, STEADY_ON, BLINK_SLOW, BLINK_FAST} 及实测频率 f_blink（Hz）",
+            [
+                "1:  if obs is None then                              // 物理遮挡或目标丢失",
+                "2:      if t_now − t_last_valid ≥ 1.00 s then return (UNKNOWN, 0.0)   // Fail-Safe 保护",
+                "3:      else return (S_prev, f_prev)",
+                "4:  t_last_valid ← t_now；将 (t_now, obs) 压入队列 Q，剔除 t < t_now − 2.40 s 的过期样本",
+                "5:  将 Q 中相邻同态观测压缩为区间游程序列 R = {(s_k, t_k,start, t_k,end)}",
+                "6:  for 每段中间游程 r_k ∈ R（非首尾段）do          // PWM 单帧假熄灭毛刺滤波",
+                "7:      if (t_k,end − t_k,start) < 0.11 s and s_{k−1} = s_{k+1} then 将 r_k 吸收并入相邻游程",
+                "8:  在清洗后的游程序列 R' 上计算总有效时长 T_valid、亮灯占空比 D 与确认上升沿序列 {t_m^↑}",
+                "9:  if 跳变次数 N_edge ≥ 3 and D ∈ [0.15, 0.85] then",
+                "10:     计算 f_blink = (M − 1) / (t_M^↑ − t_1^↑)（或由翻转周期估算）",
+                "11:     return (BLINK_FAST, f_blink) if f_blink ≥ 1.80 Hz else (BLINK_SLOW, f_blink)",
+                "12: else if 末段游程持续时长 ≥ 0.25 s then return (STEADY_ON if s_last=1 else OFF, 0.0)",
+            ],
+        )),
         ("table", (
             "表3-2 道路交通信号灯与工业三色塔灯状态机核心参数配置",
             ["子系统模块", "配置参数", "设定值", "物理意义与设计约束"],
@@ -374,23 +438,31 @@ def build_thesis_structure() -> Dict[str, Any]:
         ("p", "第一，核显 OpenCL 内核编译缓存。Intel UHD 核显在首次加载 YOLO、SCRFD 与 ArcFace 模型时，OpenVINO GPU 插件需即时编译大量 OpenCL 内核程序，冷启动耗时累计达 12.3 s，易令用户误判程序无响应。通过在全局 OpenVINO 单例初始化时显式绑定落盘缓存路径 CACHE_DIR = 02_models/ov_cache，二次启动直接从本地固态硬盘加载预编译内核，模型初始化耗时缩短至 0.5 s 以内。"),
         ("p", "第二，局部中文贴片渲染优化。OpenCV 原生字符绘制函数不支持中文 UTF-8 字形，常规工程方案是将整幅 1280×720 图像执行 BGR 到 RGB 转换、封装为 Pillow 对象绘制文字后再转回 OpenCV 数组。按单帧 2.76 MB 数据量计算，整帧往返拷贝加上软件渲染实测消耗超过 35 ms，几乎占去半数帧周期。本文实现按需局部贴片绘制函数 _draw_cn_text_patch：仅截取待标注中文标签的紧凑外接矩形区域（通常不足 280×36 像素，数据量不到整帧的 1.1%）完成色彩转换与字体光栅化后原位写回，将界面文字叠加耗时压缩一个数量级。"),
         ("p", "第三，多级节拍调度与静态目标缓存。人脸分支依靠 ByteTrack 隔帧预测将 SCRFD 调用频率减半，并对已锁定 KNOWN 身份的连续轨迹按每 15 帧复检一次，减少约 80% 的 ArcFace-R50 推理次数；信号灯分支按 15 Hz 独立节拍触发，对安装位置固定的机台塔灯每 6 个采样周期执行一次 YOLO11n 重定位并缓存边界框，若检测丢失则立即清空缓存转交固定机台 ROI 进行物理遮挡校验。经过上述协同优化，6 模型全开运行的端到端 P50 延迟由早期原型的 111.6 ms 降至 35.8 ms，帧率达到 21.4 FPS。"),
+        ("p", "为保证模型由 ONNX FP32 转换并在 Intel UHD 集成显卡上以 FP16 半精度执行后不引入数值漂移或类别翻转，本文以固定随机种子输入张量（seed = 42）对全部已部署核心模型开展了跨后端输出数值一致性审计，实测平均绝对误差（MAE）与输出向量余弦相似度汇总于表 4-1。结果表明：OpenVINO CPU 后端与 ONNX Runtime FP32 基准的 MAE 均严格处于 2.00×10⁻⁷ 至 1.60×10⁻⁶ 量级（余弦相似度 1.000000）；切换至 Intel UHD 集成显卡 FP16 半精度计算后，全部模型的输出向量余弦相似度仍保持在 0.999639 至 1.000000 之间（角度偏差 1 − CosSim < 4×10⁻⁴），验证了核显半精度部署的数值保真度。"),
+        ("table", (
+            "表4-1 核心模型 ONNX FP32 基准与 OpenVINO CPU/GPU 导出数值一致性实测",
+            ["部署模型", "输入张量维度", "OV-CPU MAE", "OV-CPU 余弦相似度", "OV-GPU(FP16) MAE", "OV-GPU 余弦相似度"],
+            prec_rows,
+        )),
 
         ("h2", "4.2 基于 PySide6 的工业桌面上位机软件实现"),
         ("p", "面向车间工控机本地值守人员，本文基于 PySide6 框架设计实现了独立的工业桌面上位机软件（06_desktop_pyside6/app.py）。在早期测试中，主界面启动曾出现约 25 s 的白屏阻塞现象，经函数级耗时追踪发现原因为启动阶段同步导入了 matplotlib 与 scikit-learn 绘图评测库并在主线程阻塞初始化 6 个核显模型。重构后，评测图表库改为点击导出按钮时动态懒加载，视觉核心引擎交由独立后台工作线程 EngineInitWorker 异步初始化，实测桌面窗口冷启动仅需 0.87 s，第 2.99 s 完成核显引擎加载并自动拉流显示。"),
-        ("p", "软件界面采用分区明确的工业人机交互布局：顶部工具栏提供多源输入切换（内置工业仿真源、USB 摄像头、本地视频/图像及 RTSP 网络流）与四种运行模式一键切换（全功能协同、仅人脸核验、仅道路交通灯、仅工业三色塔灯）；中央实时画布叠加人脸识别框、相似度得分、信号灯确认态及异常告警条；右侧监控面板集成实时 FPS/延迟仪表与自研 QPainter 三通道滚动波形示波器组件（StackLightTimelineWidget），以 15 秒滑动时间轴直观绘制红、黄、绿三通道的逻辑电平曲线，常亮呈连续高电平、闪烁呈周期方波、物理遮挡呈橙色虚线；下方内置事件日志表格与员工注册入库弹窗（EmployeeEnrollDialog），支持通过摄像头实时抓拍或选取含中文路径的本地多张照片注册员工，实时展示四维质量分数并拦截重复建档。"),
+        ("p", "软件界面采用分区明确的工业人机交互布局：顶部工具栏提供多源输入切换（内置工业仿真源、USB 摄像头、本地视频/图像及 RTSP 网络流）与四种运行模式一键切换（全功能协同、仅人脸核验、仅道路交通灯、仅工业三色塔灯）；中央实时画布叠加人脸识别框、相似度得分、信号灯确认态及异常告警条；右侧监控面板集成实时 FPS/延迟仪表与自研 QPainter 三通道滚动波形示波器组件（StackLightTimelineWidget），以 15 秒滑动时间轴直观绘制红、黄、绿三通道的逻辑电平曲线，常亮呈连续高电平、闪烁呈周期方波、物理遮挡呈橙色虚线；下方内置事件日志表格与员工注册入库弹窗（EmployeeEnrollDialog），支持通过摄像头实时抓拍或选取含中文路径的本地多张照片注册员工，实时展示四维质量分数并拦截重复建档。实机运行界面如图 4-1 所示，左下方绿灯通道时间轴中清晰捕捉到一次单帧 50 ms PWM 瞬灭毛刺，但右侧确认状态栏仍稳定维持“常亮 ON”，直观印证了抗频闪滤波器的在线工作效果。"),
+        ("fig", (FIG_DIR / "fig4_1_desktop_ui_real.png", "图4-1 PySide6 工业桌面上位机实时运行界面（含塔灯抗 PWM 频闪实时示波器波形）")),
 
         ("h2", "4.3 基于 FastAPI 与 HTML5 的离线 Web 控制台实现"),
         ("p", "为兼顾局域网跨终端巡检与现场演示便利性，系统在零重复核心算法代码的前提下，基于 FastAPI 同步构建了本地离线 Web 控制台（07_web_fastapi/server.py）。后端采用异步生命周期管理，服务进程在 0.59 s 内即可响应 /api/health 健康探针，随后由后台线程完成 OpenVINO 模型预热，彻底避免浏览器提前打开导致的连接拒绝故障。"),
-        ("p", "视频流传输模块采用支持客户端断连主动感知（await request.is_disconnected()）的异步 Multipart MJPEG 流接口，每次推送后通过 asyncio.sleep 让出事件循环，避免了同步生成器在多标签页反复刷新时耗尽后端线程池的问题。遥测状态与波形数据通过 WebSocket 通道实时推送至浏览器，前端静态页面（static/index.html）使用纯原生 HTML5、CSS 与 Canvas 绘图实现，不引入任何外部互联网 CDN 资源，保证在无外网连接的工业局域网和现场答辩环境中完整可用。针对 Windows 系统代理错误劫持本地回环地址引发的加载异常，全部批处理启动脚本统一采用纯 ASCII 编码与 Windows CRLF 换行符，显式注入 NO_PROXY=127.0.0.1,localhost，并在轮询探测服务就绪后自动拉起浏览器。表 4-1 总结了 Web 控制台提供的核心接口契约。"),
+        ("p", "视频流传输模块采用支持客户端断连主动感知（await request.is_disconnected()）的异步 Multipart MJPEG 流接口，每次推送后通过 asyncio.sleep 让出事件循环，避免了同步生成器在多标签页反复刷新时耗尽后端线程池的问题。遥测状态与波形数据通过 WebSocket 通道实时推送至浏览器，前端静态页面（static/index.html）使用纯原生 HTML5、CSS 与 Canvas 绘图实现，不引入任何外部互联网 CDN 资源，保证在无外网连接的工业局域网和现场答辩环境中完整可用。针对 Windows 系统代理错误劫持本地回环地址引发的加载异常，全部批处理启动脚本统一采用纯 ASCII 编码与 Windows CRLF 换行符，显式注入 NO_PROXY=127.0.0.1,localhost，并在轮询探测服务就绪后自动拉起浏览器。离线 Web 控制台在本地浏览器中的实机运行效果如图 4-2 所示，核心接口契约汇总于表 4-2。"),
+        ("fig", (FIG_DIR / "fig4_2_web_ui_real.png", "图4-2 FastAPI 零外网依赖离线 Web 控制台浏览器实机运行界面")),
         ("table", (
-            "表4-1 离线 Web 控制台核心 RESTful 与 WebSocket 接口定义",
+            "表4-2 离线 Web 控制台核心 RESTful 与 WebSocket 接口定义",
             ["接口路径", "协议与方法", "核心请求/响应载荷说明"],
             [
                 ["/api/health", "HTTP GET", "返回引擎预热状态、当前 OpenVINO 设备与模型加载标志"],
                 ["/api/video_feed", "HTTP GET (MJPEG)", "异步实时标注视频流，内置客户端断开自动回收机制"],
                 ["/ws/telemetry", "WebSocket", "高频推送人脸核验列表、交通灯/塔灯状态、15 s 波形快照与延迟指标"],
                 ["/api/config/mode", "HTTP POST", "动态切换运行模式（all / face_only / traffic_only / stack_only）与视频源"],
-                ["/api/employees", "HTTP GET/POST/DELETE", "查询注册员工底库、上传照片执行四维质检入库及热删除员工模板"],
+                ["/api/employees", "HTTP GET / POST / DELETE", "查询注册员工底库、上传照片执行四维质检入库及热删除员工模板"],
                 ["/api/eval/export", "HTTP POST", "异步触发本地 300-DPI 学术评测图表导出并返回文件清单"],
             ],
         )),
@@ -412,8 +484,8 @@ def build_thesis_structure() -> Dict[str, Any]:
         ("h2", "5.2 交通信号灯跨代检测器对比与数据增强消融实验"),
         ("p", "在相同 S2TLD 1080p 划分（seed = 42）与一致超参数下，在云端 Tesla T4 上开展 5 组交通信号灯检测实验，涵盖 YOLO11s 默认增强对照组、YOLO11s 语义约束增强组以及 YOLO11n、YOLOv8s 与端到端无 NMS 架构 YOLO26s 的跨代对比。除常规目标检测精度指标外，特别统计安全红线指标“致命红灯误判绿灯次数（GT = red 且 Pred = green）”。独立测试集定量结果如表 5-1 所示，YOLO11s 训练收敛曲线、独立测试集前景四类混淆矩阵及五组模型综合对比分别如图 5-1、图 5-2 与图 5-3 所示。"),
         ("table", (
-            "表5-1 S2TLD 1080p 独立测试集跨代检测器对比与数据增强消融实验结果（seed=42）",
-            ["实验模型与增强配置", "参数量(M)", "语义约束增强", "mAP@0.5(%)", "mAP@0.5:0.95(%)", "P(%)", "R(%)", "绿灯AP50(%)", "红误判绿(次)"],
+            "表5-1 S2TLD 1080p 独立测试集跨代检测器分工况类别精度与数据增强消融实验结果（seed=42，精度单位：%）",
+            ["实验模型与增强配置", "参数/M", "mAP50", "mAP50:95", "红AP50", "黄AP50", "绿AP50", "灭AP50", "红误绿/次"],
             s2tld_table_rows,
         )),
         ("fig", (FIG_DIR / "fig5_s2tld_yolo11s_training_curves.png", "图5-1 S2TLD 1080p 数据集 YOLO11s 语义约束训练精度与损失收敛曲线")),
@@ -529,7 +601,7 @@ def build_thesis_structure() -> Dict[str, Any]:
         ("p", "受限于毕业设计周期与现场测试场地条件，本文系统在以下三方面仍存在进一步优化空间："),
         ("p", "（1）工业三色塔灯的实体车间域适应：当前塔灯定位与多标签模型主要依托真实场景背景叠加物理光学渲染的域随机化样本完成冷启动，虽然在线阶段引入了神经-光学双确认融合，但尚未涵盖长期油污覆盖、强焊弧反光及多品牌哑光灯罩的工厂实拍视频。后续将重点采集实体工业报警灯在复杂工况下的长时录像开展增量微调。"),
         ("p", "（2）高安全门禁防伪活体的物理扩展：系统已在人脸对齐与特征提取之间预留单目 RGB 静默活体接口（MiniFASNetV2），但单目彩色相机在面对高清电子屏翻拍及高精度三维面具时存在物理信息上限。面向高安全等级工位管控时，后续需引入 RGB 与近红外（NIR）双目活体硬件模组，结合多光谱反射差异提升防伪能力。"),
-        ("p", "（3）多路并发量化与工业总线扩展：本文连续稳定性评估基于单路 720p 视频流开展。后续将探索利用 OpenVINO NNCF 对检测与分类模型执行带精度校准的 INT8 训练后量化，验证同款无独显工控机同时处理 2～4 路工业相机的能力，并按需封装 Modbus TCP 与 OPC UA 标准工业通信插件，方便与现代自动化产线控制系统对接。"),
+        ("p", "（3）全分支多路并发量化与工业总线扩展：尽管第 5.6 节已实测单模型在 4 路并发下的异步推理吞吐上限，且第 4.4 节已实现 16 位保持寄存器映射编码，但全系统 6 模型同时支撑 4 路高清视频流的带宽竞争仍有优化空间。后续将结合 OpenVINO NNCF 对检测与分类模型执行带精度校准的 INT8 训练后量化，并按需封装 Modbus TCP 与 OPC UA 标准网络通信服务，方便与现代自动化产线控制系统直接对接。"),
     ]
 
     # 20 100% authentic, verified GB/T 7714-2015 references in strict first-citation order [1]-[20]!
