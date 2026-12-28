@@ -1,0 +1,285 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1074 518" width="1074" height="518">
+  <defs>
+    <linearGradient id="gBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F0F5FA"/>
+      <stop offset="100%" stop-color="#DCE8F5"/>
+    </linearGradient>
+    <linearGradient id="gTeal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EDF9F6"/>
+      <stop offset="100%" stop-color="#D4F1EA"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FEF3F1"/>
+      <stop offset="100%" stop-color="#FCDFD9"/>
+    </linearGradient>
+    <linearGradient id="gDb" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E2E8F0"/>
+      <stop offset="50%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1074" height="518" fill="#FFFFFF"/>
+
+  <!-- STAGE 1: FAULT-TOLERANT INGESTION (LEFT) -->
+  <rect x="12" y="14" width="176" height="490" rx="4" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.0" stroke-dasharray="4,3"/>
+  <text x="22" y="34" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#000000">a</text>
+  <text x="36" y="34" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" fill="#1E293B">Stream Ingestion</text>
+
+  <!-- Camera box -->
+  <rect x="26" y="54" width="148" height="52" rx="3" fill="#FFFFFF" stroke="#3C5488" stroke-width="1.2"/>
+  <g transform="translate(34,71)">
+    <rect x="0" y="2" width="17" height="12" rx="1.5" fill="#FFFFFF" stroke="#3C5488" stroke-width="1.15"/>
+    <polygon points="17,5 23,2 23,14 17,11" fill="#DCE8F5" stroke="#3C5488" stroke-width="1.15"/>
+    <circle cx="8" cy="8" r="3.2" fill="#4DBBD5" opacity="0.5" stroke="#3C5488" stroke-width="0.9"/>
+  </g>
+  <text x="114" y="75" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold" fill="#1A202C">Multi-Source Input</text>
+  <text x="114" y="92" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" fill="#4A5568">USB / RTSP / 720p</text>
+
+  <polyline points="100.0,106.0 100.0,134.5" fill="none" stroke="#1A202C" stroke-width="1.25" stroke-linejoin="miter"/>
+  <polygon points="100.0,140.0 96.8,132.5 103.2,132.5" fill="#1A202C"/>
+  <text x="106" y="127" font-family="Arial, Helvetica, sans-serif" font-size="9.5" fill="#4A5568">1280×720×3</text>
+
+  <!-- LatestFrameBuffer -->
+  <rect x="26" y="140" width="148" height="48" rx="3" fill="#FFFFFF" stroke="#3C5488" stroke-width="1.2"/>
+  <text x="100" y="160" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold" fill="#1A202C">Single-Slot Buffer</text>
+  <text x="100" y="176" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" fill="#4A5568">Size N=1 · Backoff</text>
+
+  <polyline points="100.0,188.0 100.0,212.5" fill="none" stroke="#1A202C" stroke-width="1.25" stroke-linejoin="miter"/>
+  <polygon points="100.0,218.0 96.8,210.5 103.2,210.5" fill="#1A202C"/>
+
+  <!-- Frame Health Monitor -->
+  <rect x="26" y="218" width="148" height="50" rx="3" fill="#FFFFFF" stroke="#3C5488" stroke-width="1.2"/>
+  <text x="100" y="239" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold" fill="#1A202C">Frame Health Gate</text>
+  <text x="100" y="255" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.5" fill="#4A5568">Dark / Glare / Blur / Freeze</text>
+
+  <polyline points="100.0,268.0 100.0,292.5" fill="none" stroke="#1A202C" stroke-width="1.25" stroke-linejoin="miter"/>
+  <polygon points="100.0,298.0 96.8,290.5 103.2,290.5" fill="#1A202C"/>
+
+  <!-- Health Diamond -->
+  <polygon points="100,298 156,330 100,362 44,330" fill="#FFFFFF" stroke="#3C5488" stroke-width="1.2"/>
+  <text x="100" y="328" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.2" font-weight="bold" fill="#1A202C">Anomaly</text>
+  <text x="100" y="341" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.2" font-weight="bold" fill="#1A202C">Detected?</text>
+
+  <polyline points="100.0,362.0 100.0,406.5" fill="none" stroke="#E64B35" stroke-width="1.25" stroke-linejoin="miter" stroke-dasharray="4,2.5"/>
+  <polygon points="100.0,412.0 96.8,404.5 103.2,404.5" fill="#E64B35"/>
+  <text x="107" y="390" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="bold" fill="#E64B35">Yes</text>
+
+  <!-- Fail-Safe Box -->
+  <rect x="28" y="412" width="144" height="52" rx="3" fill="url(#gCoral)" stroke="#E64B35" stroke-width="1.3"/>
+  <text x="100" y="434" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold" fill="#E64B35">CAMERA_ERR</text>
+  <text x="100" y="451" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.5" fill="#E64B35">Fail-Safe Bit 0x8000</text>
+
+  <!-- MAIN TRUNK SPLIT TO DUAL BRANCHES -->
+  <polyline points="156.0,330.0 208.0,330.0" fill="none" stroke="#3C5488" stroke-width="1.4" stroke-linejoin="miter"/>
+  <text x="172" y="323" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="bold" fill="#3C5488">No</text>
+  <circle cx="208" cy="330" r="3" fill="#3C5488"/>
+  <polyline points="208.0,330.0 208.0,126.0 236.5,126.0" fill="none" stroke="#3C5488" stroke-width="1.4" stroke-linejoin="miter"/>
+  <polygon points="242.0,126.0 234.5,129.2 234.5,122.8" fill="#3C5488"/>
+  <polyline points="208.0,330.0 208.0,376.0 236.5,376.0" fill="none" stroke="#3C5488" stroke-width="1.4" stroke-linejoin="miter"/>
+  <polygon points="242.0,376.0 234.5,379.2 234.5,372.8" fill="#3C5488"/>
+
+  <!-- STAGE 2: DECOUPLED OPENVINO IGPU DUAL-BRANCH ENGINE (CENTER) -->
+  <rect x="224" y="14" width="664" height="490" rx="4" fill="#FFFFFF" stroke="#3C5488" stroke-width="1.25"/>
+  <text x="235" y="34" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#000000">b</text>
+  <text x="250" y="34" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" fill="#3C5488">Decoupled OpenVINO Heterogeneous Inference (Intel UHD iGPU, 2.67×–11.14× Speedup)</text>
+
+  <!-- BRANCH IC3: OPEN-SET 1:N FACE VERIFICATION (TOP) -->
+  <rect x="236" y="46" width="640" height="202" rx="3" fill="#F6F9FC" stroke="#90AED0" stroke-width="1.0" stroke-dasharray="3.5,2.5"/>
+  <rect x="244" y="54" width="38" height="16" rx="2" fill="#3C5488"/>
+  <text x="263" y="65.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="bold" fill="#FFFFFF">IC3</text>
+  <text x="289" y="66" font-family="Arial, Helvetica, sans-serif" font-size="10.8" font-weight="bold" fill="#3C5488">Open-Set 1:N Verification: 4D Quality Gate + Hyperspherical Multi-Frame Fusion</text>
+
+  <!-- F1: SCRFD-10G -->
+  <rect x="244" y="96" width="102" height="60" rx="3" fill="url(#gBlue)" stroke="#3C5488" stroke-width="1.2"/>
+  <text x="295" y="116" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.5" font-weight="bold" fill="#1A202C">SCRFD-10G</text>
+  <text x="295" y="131" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.3" fill="#4A5568">BBox + 5-pt LM</text>
+  <text x="295" y="145" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" fill="#3C5488">640²×3 · Stride-2</text>
+
+  <polyline points="346.0,126.0 362.5,126.0" fill="none" stroke="#1A202C" stroke-width="1.25" stroke-linejoin="miter"/>
+  <polygon points="368.0,126.0 360.5,129.2 360.5,122.8" fill="#1A202C"/>
+
+  <!-- F2: ByteTrack -->
+  <rect x="368" y="100" width="84" height="52" rx="3" fill="#FFFFFF" stroke="#3C5488" stroke-width="1.15"/>
+  <text x="410" y="121" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" fill="#1A202C">ByteTrack</text>
+  <text x="410" y="137" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" fill="#4A5568">Kalman ID</text>
+
+  <polyline points="452.0,126.0 466.5,126.0" fill="none" stroke="#1A202C" stroke-width="1.25" stroke-linejoin="miter"/>
+  <polygon points="472.0,126.0 464.5,129.2 464.5,122.8" fill="#1A202C"/>
+
+  <!-- F3: 4D Quality Gate Diamond -->
+  <polygon points="520,90 568,126 520,162 472,126" fill="#FFFFFF" stroke="#3C5488" stroke-width="1.2"/>
+  <text x="520" y="123" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="bold" fill="#1A202C">4D Quality</text>
+  <text x="520" y="136" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="bold" fill="#1A202C">Gate</text>
+  <!-- Reject downwards -->
+  <polyline points="520.0,162.0 520.0,190.5" fill="none" stroke="#4A5568" stroke-width="1.05" stroke-linejoin="miter" stroke-dasharray="3,2"/>
+  <polygon points="520.0,196.0 516.8,188.5 523.2,188.5" fill="#4A5568"/>
+  <text x="526" y="182" font-family="Arial, Helvetica, sans-serif" font-size="8.8" fill="#4A5568">Blur/Pose</text>
+  <rect x="468" y="196" width="104" height="28" rx="2" fill="#F1F5F9" stroke="#94A3B8" stroke-width="0.9"/>
+  <text x="520" y="213.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" fill="#4A5568">Intercept (up to 75%)</text>
+
+  <polyline points="568.0,126.0 586.5,126.0" fill="none" stroke="#1A202C" stroke-width="1.25" stroke-linejoin="miter"/>
+  <polygon points="592.0,126.0 584.5,129.2 584.5,122.8" fill="#1A202C"/>
+  <text x="579" y="119" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.8" fill="#1A202C">Pass</text>
+
+  <!-- F4: Umeyama + ArcFace-R50 -->
+  <rect x="592" y="96" width="128" height="60" rx="3" fill="url(#gBlue)" stroke="#3C5488" stroke-width="1.2"/>
+  <text x="656" y="116" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.4" font-weight="bold" fill="#1A202C">Umeyama + ArcFace</text>
+  <text x="656" y="131" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" fill="#4A5568">112² Align → R512</text>
+  <text x="656" y="145" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" fill="#3C5488">5-Frame q-Weighted</text>
+
+  <polyline points="720.0,126.0 740.5,126.0" fill="none" stroke="#1A202C" stroke-width="1.25" stroke-linejoin="miter"/>
+  <polygon points="746.0,126.0 738.5,129.2 738.5,122.8" fill="#1A202C"/>
+
+  <!-- F5: Dual-Threshold + Margin -->
+  <rect x="746" y="96" width="120" height="60" rx="3" fill="#FFFFFF" stroke="#3C5488" stroke-width="1.25"/>
+  <text x="806" y="115" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.2" font-weight="bold" fill="#1A202C">Open-Set Decision</text>
+  <text x="806" y="130" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" fill="#4A5568">τ_h=0.45 · δ=0.05</text>
+  <rect x="756" y="137" width="100" height="14" rx="2" fill="#E6F4EA"/>
+  <text x="806" y="147.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.7" font-weight="bold" fill="#137333">EER 0.39% · d=7.19</text>
+
+  <!-- 3D DB Cylinder: SQLite Gallery -->
+  <g>
+    <path d="M 616,184 L 616,226 A 40,7 0 0,0 696,226 L 696,184 Z" fill="url(#gDb)" stroke="#475569" stroke-width="1.05"/>
+    <ellipse cx="656" cy="184" rx="40" ry="7" fill="#F8FAFC" stroke="#475569" stroke-width="1.05"/>
+    <text x="656" y="206" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="bold" fill="#1A202C">Gallery DB</text>
+    <text x="656" y="219" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.8" fill="#4A5568">SQLite BLOB</text>
+  </g>
+  <polyline points="701.5,206.0 806.0,206.0 806.0,161.5" fill="none" stroke="#3C5488" stroke-width="1.1" stroke-linejoin="miter"/>
+  <polygon points="806.0,156.0 809.2,163.5 802.8,163.5" fill="#3C5488"/>
+  <polygon points="696.0,206.0 703.5,202.8 703.5,209.2" fill="#3C5488"/>
+
+  <!-- BRANCH IC1 + IC2: DUAL-DOMAIN SIGNAL LIGHT PERCEPTION (BOTTOM) -->
+  <rect x="236" y="262" width="640" height="230" rx="3" fill="#F5FBF9" stroke="#76C2B5" stroke-width="1.0" stroke-dasharray="3.5,2.5"/>
+  <rect x="244" y="270" width="68" height="16" rx="2" fill="#00A087"/>
+  <text x="278" y="281.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="bold" fill="#FFFFFF">IC1 + IC2</text>
+  <text x="320" y="282" font-family="Arial, Helvetica, sans-serif" font-size="10.8" font-weight="bold" fill="#00695C">Physics-Coupled Signal Perception &amp; Monotonic-Timestamp FSM (15 Hz Pacing)</text>
+
+  <!-- Internal split to Traffic (top) & Stack (bottom) -->
+  <polyline points="242.0,376.0 256.0,376.0" fill="none" stroke="#00A087" stroke-width="1.35" stroke-linejoin="miter"/>
+  <circle cx="256" cy="376" r="3" fill="#00A087"/>
+  <polyline points="256.0,376.0 256.0,330.0 292.5,330.0" fill="none" stroke="#00A087" stroke-width="1.3" stroke-linejoin="miter"/>
+  <polygon points="298.0,330.0 290.5,333.2 290.5,326.8" fill="#00A087"/>
+  <polyline points="256.0,376.0 256.0,434.0 292.5,434.0" fill="none" stroke="#00A087" stroke-width="1.3" stroke-linejoin="miter"/>
+  <polygon points="298.0,434.0 290.5,437.2 290.5,430.8" fill="#00A087"/>
+
+  <!-- Mini Traffic Light Icon -->
+  <g transform="translate(268,313)">
+    <rect x="0" y="0" width="13" height="32" rx="2.5" fill="#1E293B"/>
+    <circle cx="6.5" cy="6.5" r="3.3" fill="#E64B35"/>
+    <circle cx="6.5" cy="16.0" r="3.3" fill="#F59E0B"/>
+    <circle cx="6.5" cy="25.5" r="3.3" fill="#10B981"/>
+  </g>
+
+  <!-- S1-1: Semantic-Constrained YOLO -->
+  <rect x="298" y="298" width="152" height="64" rx="3" fill="url(#gTeal)" stroke="#00A087" stroke-width="1.2"/>
+  <text x="374" y="317" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" fill="#1A202C">YOLO11s / YOLO26s</text>
+  <text x="374" y="332" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" fill="#4A5568">hsv_h=0, fliplr=0 (IC1)</text>
+  <rect x="310" y="340" width="128" height="14" rx="2" fill="#FFFFFF" stroke="#00A087" stroke-width="0.6"/>
+  <text x="374" y="350.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.6" font-weight="bold" fill="#00695C">93.9% mAP · 0 Red→Green</text>
+
+  <polyline points="450.0,330.0 478.5,330.0" fill="none" stroke="#1A202C" stroke-width="1.25" stroke-linejoin="miter"/>
+  <polygon points="484.0,330.0 476.5,333.2 476.5,326.8" fill="#1A202C"/>
+  <text x="467" y="323" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.4" fill="#4A5568">128×64</text>
+
+  <!-- S1-2: MobileNetV3 + Optical Halo -->
+  <rect x="484" y="298" width="180" height="64" rx="3" fill="url(#gTeal)" stroke="#00A087" stroke-width="1.2"/>
+  <text x="574" y="317" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" fill="#1A202C">MobileNetV3 + Halo</text>
+  <text x="574" y="332" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" fill="#4A5568">Outer-Ring Chroma + Vertical Prior</text>
+  <rect x="498" y="340" width="152" height="14" rx="2" fill="#FFFFFF" stroke="#00A087" stroke-width="0.6"/>
+  <text x="574" y="350.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.6" font-weight="bold" fill="#00695C">Glare 100% (p=0.0016)</text>
+
+  <polyline points="664.0,330.0 688.5,330.0" fill="none" stroke="#1A202C" stroke-width="1.25" stroke-linejoin="miter"/>
+  <polygon points="694.0,330.0 686.5,333.2 686.5,326.8" fill="#1A202C"/>
+
+  <!-- S1-3: 300ms Hysteresis FSM -->
+  <rect x="694" y="298" width="172" height="64" rx="3" fill="#FFFFFF" stroke="#00A087" stroke-width="1.2"/>
+  <text x="780" y="319" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" fill="#1A202C">Hysteresis FSM</text>
+  <text x="780" y="335" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" fill="#4A5568">300 ms Stable Transition</text>
+  <text x="780" y="350" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" fill="#E64B35">Timeout → UNKNOWN</text>
+
+  <!-- Mini 3-Tier Stack Light Icon -->
+  <g transform="translate(268,415)">
+    <rect x="2" y="0" width="10" height="9" fill="#E64B35" stroke="#1E293B" stroke-width="0.7"/>
+    <rect x="2" y="9" width="10" height="9" fill="#F59E0B" stroke="#1E293B" stroke-width="0.7"/>
+    <rect x="2" y="18" width="10" height="9" fill="#10B981" stroke="#1E293B" stroke-width="0.7"/>
+    <rect x="5" y="27" width="4" height="6" fill="#64748B"/>
+    <rect x="0" y="33" width="14" height="2.5" fill="#334155"/>
+  </g>
+
+  <!-- S2-1: Stack YOLO11n + Dark Occlusion Guard -->
+  <rect x="298" y="402" width="152" height="68" rx="3" fill="url(#gTeal)" stroke="#00A087" stroke-width="1.2"/>
+  <text x="374" y="421" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" fill="#1A202C">YOLO11n / ROI</text>
+  <text x="374" y="436" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.1" fill="#4A5568">V95&lt;45 &amp; σL&lt;16 Guard</text>
+  <rect x="310" y="446" width="128" height="14" rx="2" fill="#FFFFFF" stroke="#00A087" stroke-width="0.6"/>
+  <text x="374" y="456.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.6" font-weight="bold" fill="#00695C">98.0% mAP · 15.1 ms</text>
+
+  <polyline points="450.0,434.0 478.5,434.0" fill="none" stroke="#1A202C" stroke-width="1.25" stroke-linejoin="miter"/>
+  <polygon points="484.0,434.0 476.5,437.2 476.5,430.8" fill="#1A202C"/>
+  <text x="467" y="427" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.4" fill="#4A5568">128×64</text>
+
+  <!-- S2-2: 3-Ch Sigmoid Multi-Label -->
+  <rect x="484" y="402" width="180" height="68" rx="3" fill="url(#gTeal)" stroke="#00A087" stroke-width="1.2"/>
+  <text x="574" y="421" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" fill="#1A202C">3-Ch Sigmoid Multi-Label</text>
+  <text x="574" y="436" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.1" fill="#4A5568">BCEWithLogits + Optical Fusion</text>
+  <rect x="498" y="446" width="152" height="14" rx="2" fill="#FFFFFF" stroke="#00A087" stroke-width="0.6"/>
+  <text x="574" y="456.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.6" font-weight="bold" fill="#00695C">100.0% 8-State Exact Match</text>
+
+  <polyline points="664.0,434.0 688.5,434.0" fill="none" stroke="#1A202C" stroke-width="1.25" stroke-linejoin="miter"/>
+  <polygon points="694.0,434.0 686.5,437.2 686.5,430.8" fill="#1A202C"/>
+
+  <!-- S2-3: MTRL-FSM -->
+  <rect x="694" y="402" width="172" height="68" rx="3" fill="#FFFFFF" stroke="#00A087" stroke-width="1.25"/>
+  <text x="780" y="421" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" fill="#1A202C">MTRL-FSM (IC2)</text>
+  <text x="780" y="436" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.1" fill="#4A5568">2.4 s Window · &lt;110 ms PWM</text>
+  <rect x="704" y="446" width="152" height="14" rx="2" fill="#E6F4EA"/>
+  <text x="780" y="456.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.6" font-weight="bold" fill="#137333">Err ≤ 2.0% · 100% 6-Case</text>
+
+  <!-- STAGE 3: SHARED CORE & EDGE DEPLOYMENT (RIGHT) -->
+  <rect x="908" y="14" width="154" height="490" rx="4" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.0" stroke-dasharray="4,3"/>
+  <text x="918" y="34" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#000000">c</text>
+  <text x="932" y="34" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" fill="#1E293B">Edge Runtime</text>
+
+  <!-- Incoming orthogonal collector bus -->
+  <polyline points="898.0,102.0 898.0,434.0" fill="none" stroke="#3C5488" stroke-width="1.35" stroke-linejoin="miter"/>
+  <polyline points="866.0,126.0 898.0,126.0" fill="none" stroke="#3C5488" stroke-width="1.35" stroke-linejoin="miter"/>
+  <polyline points="866.0,330.0 898.0,330.0" fill="none" stroke="#00A087" stroke-width="1.35" stroke-linejoin="miter"/>
+  <polyline points="866.0,434.0 898.0,434.0" fill="none" stroke="#00A087" stroke-width="1.35" stroke-linejoin="miter"/>
+  <circle cx="898" cy="126" r="2.8" fill="#3C5488"/>
+  <circle cx="898" cy="330" r="2.8" fill="#3C5488"/>
+  <circle cx="898" cy="412" r="2.5" fill="#4A5568"/>
+
+  <!-- Taps into 4 Edge Runtime Outputs -->
+  <polyline points="898.0,102.0 916.5,102.0" fill="none" stroke="#3C5488" stroke-width="1.2" stroke-linejoin="miter"/>
+  <polygon points="922.0,102.0 914.5,105.2 914.5,98.8" fill="#3C5488"/>
+  <rect x="922" y="72" width="128" height="60" rx="3" fill="#FFFFFF" stroke="#3C5488" stroke-width="1.2"/>
+  <text x="986" y="94" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.4" font-weight="bold" fill="#1A202C">PySide6 HMI</text>
+  <text x="986" y="109" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" fill="#4A5568">Live Oscilloscope</text>
+  <text x="986" y="122" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.8" fill="#3C5488">0.87 s Async Boot</text>
+
+  <polyline points="898.0,204.0 916.5,204.0" fill="none" stroke="#3C5488" stroke-width="1.2" stroke-linejoin="miter"/>
+  <polygon points="922.0,204.0 914.5,207.2 914.5,200.8" fill="#3C5488"/>
+  <rect x="922" y="174" width="128" height="60" rx="3" fill="#FFFFFF" stroke="#3C5488" stroke-width="1.2"/>
+  <text x="986" y="196" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.4" font-weight="bold" fill="#1A202C">Offline FastAPI</text>
+  <text x="986" y="211" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" fill="#4A5568">MJPEG + WebSocket</text>
+  <text x="986" y="224" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.8" fill="#3C5488">Zero-CDN Loopback</text>
+
+  <polyline points="898.0,306.0 916.5,306.0" fill="none" stroke="#3C5488" stroke-width="1.2" stroke-linejoin="miter"/>
+  <polygon points="922.0,306.0 914.5,309.2 914.5,302.8" fill="#3C5488"/>
+  <rect x="922" y="276" width="128" height="60" rx="3" fill="#FFFFFF" stroke="#3C5488" stroke-width="1.2"/>
+  <text x="986" y="298" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.4" font-weight="bold" fill="#1A202C">Audit &amp; Quota</text>
+  <text x="986" y="313" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" fill="#4A5568">SQLite Event Log</text>
+  <text x="986" y="326" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.8" fill="#3C5488">+0.18% RSS Drift</text>
+
+  <polyline points="898.0,412.0 916.5,412.0" fill="none" stroke="#4A5568" stroke-width="1.15" stroke-linejoin="miter" stroke-dasharray="3.5,2.5"/>
+  <polygon points="922.0,412.0 914.5,415.2 914.5,408.8" fill="#4A5568"/>
+  <rect x="922" y="382" width="128" height="62" rx="3" fill="#FFFFFF" stroke="#64748B" stroke-width="1.15" stroke-dasharray="3.5,2.5"/>
+  <text x="986" y="403" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.2" font-weight="bold" fill="#1A202C">16-Bit PLC Map</text>
+  <text x="986" y="418" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" fill="#4A5568">Regs 40001–40008</text>
+  <text x="986" y="432" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.8" fill="#E64B35">0x8000 Fail-Safe</text>
+
+  <!-- Bottom Edge Performance Pill -->
+  <rect x="922" y="460" width="128" height="30" rx="3" fill="#3C5488"/>
+  <text x="986" y="473.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="bold" fill="#FFFFFF">P50 = 35.8 ms (21.4 FPS)</text>
+  <text x="986" y="485" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.3" fill="#DCE8F5">4-Cam Stack: 18.0 FPS/ch</text>
+</svg>

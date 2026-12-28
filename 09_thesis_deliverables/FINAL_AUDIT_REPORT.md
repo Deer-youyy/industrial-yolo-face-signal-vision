@@ -16,14 +16,17 @@
 | **4. 进阶真实压力实验（Fig10/11）** | 实测 LFW 阈值敏感性（`[0.325, 0.475]` 宽零误识平台）、8～30 FPS 抖动测频误差（≤2.0%）与 110 ms PWM 截止边界、Intel UHD 核显 1～4 路异步并发吞吐（塔灯 4 路 71.9 FPS / 单路 18.0 FPS）、夜间白芯过曝双确认鲁棒性（88.9%→100.0%）与 LFW 运动模糊质量门控拦截曲线（75.0% 拦截） | **PASS** |
 | **5. 自然类人蓝白风开题 PPT** | `开题答辩PPT_自然蓝白风_推荐.pptx`（8 页，纯白底经典蓝、去阴影、简洁页眉、原生简单方块流程图、不嵌入任何复杂 AI 架构图，适配 3～5 分钟开题汇报）并经 PowerPoint COM 8/8 逐页核验；配套 3 分 50 秒自然讲稿与 12 题应答库 | **PASS** |
 | **6. 工业接口、长跑脚本与 15 项回归测试** | 内置可选 16 位保持寄存器映射编码器（`industrial_bridge.py`，含 `0x8000` 安全位）及可选长时稳态烤机脚本 `scripts/run_long_soak.bat`；全栈回归测试 **15/15 全部通过** | **PASS** |
-| **7. 公开 GitHub 脱敏与同步** | 全仓零大权重、零 `.venv`/`.cache`、零 `.db`/`.mp4`、零个人隐私与密钥，同步推送至 `https://github.com/Deer-youyy/industrial-yolo-face-signal-vision` | **PASS** |
+| **7. SCI/Nature 顶刊双栏 LaTeX 稿与统计显著性证明** | 依据 Nature Portfolio Artwork Guidelines（7.16 in / Arial 7–8.5 pt / 小写粗体 `a, b, c` / NPG 色盲安全配色 / 600 DPI 矢量 PDF）与 `AIScientists-Dev/academic-humanizer` 去 AI 规范，建成并实编译 `sci_latex_ieee/main.tex`（`IEEEtran` Times Roman 双栏、`humanizer_audit.py` 0 命中）；补充 B=2,000 分层 Bootstrap 95% CI、Wilson 95% CI、Fisher 精确检验（`p=0.0016`）与 MTRL-FSM 解析误差上界推导；与真实已发表 SCI 一区 Top（*IEEE TII*、`Nature Communications`）与二区 Top（*IEEE TIM*）论文逐图并排生成实证对比展板 | **PASS** |
+| **8. 公开 GitHub 脱敏与同步** | 全仓零大权重、零 `.venv`/`.cache`、零 `.db`/`.mp4`、零个人隐私与密钥，同步推送至 `https://github.com/Deer-youyy/industrial-yolo-face-signal-vision` | **PASS** |
 
 ---
 
 ## 二、最终推荐提交文件速查（`D:\YOLO_Vision_Thesis\09_thesis_deliverables\`）
 
-1. **毕业论文 Word 终版（推荐提交）**：`黄冈师范学院_本科毕业论文_精排终版.docx`（45 页，已通过 Word COM 自动刷新目录页码，中文摘要=I，英文摘要=II）
-2. **毕业论文 Markdown 同步稿**：`黄冈师范学院_本科毕业论文_精排终版.md`
+1. **本科毕业论文 Word 终版（中文规范提交）**：`黄冈师范学院_本科毕业论文_精排终版.docx`（45 页，已通过 Word COM 自动刷新目录页码，中文摘要=I，英文摘要=II）
+2. **本科毕业论文 Markdown 同步稿**：`黄冈师范学院_本科毕业论文_精排终版.md`
 3. **开题答辩 PPT（自然类人蓝白风，强烈推荐）**：`开题答辩PPT_自然蓝白风_推荐.pptx`（8 页，3～5 分钟）
 4. **开题答辩讲稿与 12 题应答库**：`开题答辩逐字讲稿与高频提问应答库.md`
-5. **16 张高清论文图表 + 3 份可编辑 SVG 工程矢量图源**：`docs/figures/` 及 `docs/figures/svg/`
+5. **SCI / IEEE Transactions 双栏 LaTeX 工程与编译 PDF**：`sci_latex_ieee/main.tex`、`sci_latex_ieee/main.pdf`、`sci_latex_ieee/references.bib` 及 3 张 600-DPI Nature/IEEE 矢量 PDF 图
+6. **SCI 一二区与 Nature 权威实刊并排风格对比证明图**：`sci_latex_ieee/proofs/sci_proof_1_format_layout_vs_tii_q1.png`、`sci_proof_2_figures_vs_sci_q1_q2_nature.png`
+7. **16 张中文论文高清图表 + 3 份可编辑 SVG 工程矢量图源**：`docs/figures/` 及 `docs/figures/svg/`

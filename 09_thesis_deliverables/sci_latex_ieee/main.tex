@@ -1,0 +1,230 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Physics-Guided Decoupled Multi-Target Visual Perception and Open-Set Verification on GPU-Free Industrial Edge Hosts}
+
+\author{Author Name,~\IEEEmembership{Student Member,~IEEE}, and Advisor Name%
+\thanks{Manuscript drafted for IEEE Transactions style validation (Huanggang Normal University, School of Physics and Telecommunications). Source code and reproducible scripts are available at \url{https://github.com/Deer-youyy/industrial-yolo-face-signal-vision}.}}
+
+\markboth{IEEE TRANSACTIONS ON INDUSTRIAL INFORMATICS (PREPRINT TEMPLATE ALIGNMENT)}{Author \MakeLowercase{\textit{et al.}}: Physics-Guided Decoupled Visual Perception on GPU-Free Edge Hosts}
+
+\maketitle
+
+\begin{abstract}
+Safety-critical manufacturing stations and plant checkpoints often require simultaneous 1:N employee identity verification, road traffic-light recognition, and three-tier industrial stack-light monitoring on standard x86 industrial computers without discrete GPUs. Naive single-detector joint training introduces head-structure and augmentation conflicts, whereas pure neural classifiers degrade under nighttime LED white-core overexposure, pulse-width-modulation (PWM) shutter aliasing, and camera motion blur. This paper formulates a physics-guided, decoupled visual perception framework tailored for integrated-GPU hosts. First, we enforce color-topology semantic constraints during detector fine-tuning and pair a three-channel Sigmoid multi-label network with an outer-ring chromatic halo verifier and a singularity-free dark-occlusion guard. Second, we introduce a monotonic-timestamp run-length finite state machine (MTRL-FSM) with derived sampling-quantization error bounds that absorbs sub-110~ms PWM flicker and enforces fail-safe \texttt{UNKNOWN} fallback under occlusion exceeding 1.0~s. Third, we couple a four-dimensional face quality gate, five-point Umeyama alignment, and quality-weighted hyperspherical trajectory fusion under dual-threshold and Top-2 margin rejection. On an Intel Core i5-1340P host with UHD Graphics, OpenVINO iGPU execution achieves 2.67$\times$--11.14$\times$ speedups over CPU backends, yielding 35.8~ms median latency (21.4~FPS) across six concurrent models with +0.18\% memory drift. Semantically constrained YOLO11s/YOLO26s achieve 93.57\%--93.90\% mAP@0.5 on S2TLD 1080p with zero red-to-green errors, whereas default augmentation drops green AP@0.5 by 2.73\% and introduces a fatal red-to-green misclassification. Dual-halo verification maintains 100.0\% accuracy at 85\%--95\% white-core saturation versus 88.9\% for pure MobileNetV3 (Fisher exact $p = 0.0016$), and MTRL-FSM bounds frequency errors within 2.0\% across 8--30~FPS ($\pm 25\%$ jitter). On LFW open-set 1:N testing, alignment and quality gating yield AUC = 0.9967 (95\% bootstrap CI [0.9900, 0.9993], Cohen's $d = 7.19$) and intercept 75.0\% of severely blurred frames.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Industrial visual perception, signal-light recognition, open-set face verification, multi-label classification, finite state machine, OpenVINO heterogeneous inference.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{A}{utomated} workshops and restricted plant checkpoints require continuous monitoring of two coupled safety streams: non-contact 1:N personnel identity verification and real-time reading of road traffic lights and three-tier machine stack lights (Andon towers). In legacy brownfield factories, machine programmable logic controllers (PLCs) rarely expose open telemetry protocols, and retrofitting cabinet wiring risks unplanned downtime \cite{chu2024hybrid}. Vision-based monitoring offers a non-invasive alternative, yet deploying concurrent face and signal-light perception on discrete-GPU-free industrial PCs exposes three unresolved scientific and engineering problems:
+
+\begin{itemize}
+\item \textbf{RQ1 (Optical Degradation and Label-Space Asymmetry):} Standard detector augmentation (hue jitter and spatial flips) violates chromatic and directional invariance in traffic lights, triggering asymmetric safety failures where a red signal is predicted as green. Meanwhile, nighttime automatic exposure saturates LED cores into white patches, and conventional Softmax classifiers cannot represent the $2^3 = 8$ simultaneous multi-lamp states of industrial stack lights.
+\item \textbf{RQ2 (Non-Uniform Sampling and PWM Shutter Aliasing):} Industrial LED towers driven by 50/100~Hz PWM interact with rolling-shutter cameras to produce brief dark-frame dropouts (30--80~ms). Combined with host frame-rate jitter (8--30~FPS), frame-counting state filters misclassify steady lamps as blinking or misestimate blink frequencies.
+\item \textbf{RQ3 (Open-Set Tail Risk under Edge Compute Limits):} Motion blur and off-angle poses inflate false accepts in open-set 1:N verification, while sequential CPU execution of six neural networks violates the 15~Hz Nyquist floor needed to track 3~Hz emergency blinks.
+\end{itemize}
+
+To address RQ1--RQ3, this work converges three core contributions:
+\begin{enumerate}
+\item \textbf{IC1 (Physics-Guided Signal Perception):} We formalize semantic-constrained augmentation ($h_{\text{jitter}}=0$, horizontal/vertical flips disabled), factorize industrial stack-light states via independent three-channel Sigmoid heads, and couple an outer-ring chromatic halo verifier with a luminance-variance guard ($V_{95}<45 \wedge \sigma_L<16$) that corrects HSV saturation singularity under dark occlusion.
+\item \textbf{IC2 (Bounded Monotonic-Timestamp FSM):} We design a run-length debiasing state machine (MTRL-FSM) indexed by hardware monotonic timestamps, derive its analytical frequency quantization error upper bound under bounded jitter, and enforce deterministic fail-safe \texttt{UNKNOWN} transitions upon occlusion exceeding 1.0~s.
+\item \textbf{IC3 (Quality-Gated Hyperspherical Fusion and iGPU Scheduling):} We integrate four-dimensional quality gating, Umeyama alignment \cite{umeyama1991least}, stride-2 ByteTrack \cite{zhang2022bytetrack} feature aggregation, and OpenVINO integrated-GPU asynchronous scheduling, documenting a counter-intuitive CPU-backend regression on multi-branch SCRFD-10G and verifying 1--4 stream scalability.
+\end{enumerate}
+
+\section{Related Work}
+\subsection{Real-Time Industrial and Signal-Light Detection}
+Single-stage detectors from YOLO \cite{redmon2016yolo} to YOLO11 and NMS-free YOLO26 \cite{jocher2025ultralytics} dominate edge inspection due to compact latency budgets, while transformer detectors such as RT-DETR \cite{zhao2024rtdetr} and industrial networks such as MINet \cite{shen2024minet} and YOLO-LLTS \cite{lin2025yolollts} target multi-scale detail and low-light robustness. Traffic-light benchmarks including BSTLD \cite{behrendt2017bstld} and S2TLD \cite{yang2022s2tld} highlight severe small-object scale ratios, motivating two-stage localization-plus-MobileNetV3 refinement \cite{possatti2019tlr,howard2019mobilenetv3}. Existing studies focus primarily on static mAP and rarely quantify asymmetric red-to-green failure under default augmentation or address multi-lamp industrial stack-light temporal decoding.
+
+\subsection{Open-Set Face Verification and Edge Reliability}
+Modern face pipelines pair SCRFD landmark detection \cite{guo2022scrfd} with angular-margin ArcFace embeddings \cite{deng2019arcface} evaluated on unconstrained benchmarks such as LFW \cite{huang2007lfw}. Quality-aware verification \cite{meng2021magface} reduces impostor tail overlap under motion blur and pose variation. However, joint multi-task deployment on integrated-GPU hosts alongside signal-light temporal machines with end-to-end numerical export validation remains under-explored.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig1_sci_framework.pdf}
+\caption{Overview of the decoupled, physics-guided visual perception framework on a GPU-free Intel UHD host. \textbf{a}, Fault-tolerant single-slot stream ingestion ($N=1$) with online health checks and \texttt{0x8000} fail-safe signaling. \textbf{b}, OpenVINO heterogeneous dual-branch inference isolating open-set 1:N face verification (\textbf{IC3}) from physics-coupled traffic and stack-light pipelines (\textbf{IC1}, \textbf{IC2}). \textbf{c}, Shared runtime supporting PySide6 desktop HMI, zero-CDN FastAPI web console, SQLite audit storage, and 16-bit industrial holding-register mapping.}
+\label{fig:framework}
+\end{figure*}
+
+\section{Methodology}
+Fig.~\ref{fig:framework} presents the three-stage decoupled architecture. Decoupling eliminates two destructive single-model conflicts: (i) five-point facial landmark regression cannot share anchor heads cleanly with small signal-light boxes, and (ii) horizontal flipping improves face generalization while corrupting left/right traffic-arrow semantics.
+
+\subsection{IC1: Physics-Coupled Signal Perception and Occlusion Guard}
+For road traffic lights, training locks $\text{hsv\_h}=0$, $\text{fliplr}=0$, and $\text{flipud}=0$ while closing Mosaic in the final 10 epochs. Second-stage crops ($128\times 64$) are classified by MobileNetV3-Small \cite{howard2019mobilenetv3}. Under nighttime auto-exposure saturation ($S<45, V>230$), the LED core turns white while diffraction preserves hue in a 2--6~px outer ring. Partitioning normalized crops into vertical zones $Z_c$ ($c \in \{\text{R, Y, G}\}$), the optical halo score is:
+\begin{equation}
+\begin{aligned}
+S_c &= 0.50\rho_{\text{full}}(c) + 0.50\rho_{\text{zone}}(c, Z_c) \\
+    &\quad + 0.20\mathbb{I}(\rho_{\text{zone}}>0.03)\rho_{\text{white}}(Z_c).
+\end{aligned}
+\label{eq:halo}
+\end{equation}
+When neural confidence falls below 0.72 or optical purity reaches $\ge 0.88$ with color disagreement, halo verification overrides saturated predictions before a 300~ms hysteresis filter.
+
+For industrial three-tier stack lights, replacing Softmax with three independent Sigmoid logits trained under binary cross-entropy covers all $2^3=8$ multi-lamp states without class-explosion:
+\begin{equation}
+\mathcal{L}_{\text{ML}} = -\frac{1}{3}\sum_{c=1}^{3}\left[y_c\log\sigma(z_c) + (1-y_c)\log(1-\sigma(z_c))\right].
+\label{eq:ml}
+\end{equation}
+To fix the numerical singularity of HSV saturation $S = 255(V-\min)/V$ on near-black occluders (where small channel noise yields $S>50$), an explicit dark-uniform occlusion guard triggers whenever $(V_{95}<45 \wedge \sigma_L<16) \vee (V_{95}<75 \wedge S_{90}<65 \wedge \sigma_L<28)$. Unoccluded channel probabilities fuse neural and optical scores via $p_{\text{fused}}(c) = \max(0.75p_{\text{nn}}(c)+0.25p_{\text{opt}}(c),\, \mathbb{I}(p_{\text{opt}}(c)\ge 0.85)p_{\text{opt}}(c))$.
+
+\subsection{IC2: Monotonic-Timestamp Run-Length FSM and Error Bounds}
+Let each channel receive binary or occluded observations $o_k \in \{0,1,\varnothing\}$ stamped by monotonic clock $t_k$ over sliding window $W=2.40$~s. Adjacent identical states compress into runs $r_j=(s_j, t_{j,\text{s}}, t_{j,\text{e}})$. Algorithm~\ref{alg:fsm} absorbs interior glitches shorter than $\tau_g=0.11$~s before computing duty cycle $D$ and rising-edge frequency $\hat{f} = (M-1)/(t_M^\uparrow - t_1^\uparrow)$.
+
+\noindent\textbf{Proposition 1 (PWM Glitch Immunity and Frequency Bound):} \emph{For a steady-on lamp subject to isolated PWM dropouts of width $T_{\text{pwm}} < \tau_g$ and a blinking lamp of true frequency $f \in [0.5, 3.0]$~Hz sampled at nominal rate $f_s$ with bounded interval jitter $\pm\varepsilon$ ($\Delta t_{\max}=(1+\varepsilon)/f_s$), MTRL-FSM absorbs all PWM dropouts without state flip provided $\Delta t_{\max} < \tau_g < \frac{1}{2f_{\max}} - \Delta t_{\max}$, and bounds relative edge-quantization frequency error over span $T_{\text{span}}=(M-1)/f$ by:}
+\begin{equation}
+\frac{|\hat{f} - f|}{f} \le \frac{\Delta t_{\max}}{T_{\text{span}}} = \frac{1 + \varepsilon}{f_s \cdot T_{\text{span}}}.
+\label{eq:bound}
+\end{equation}
+At $W=2.40$~s ($T_{\text{span}}\approx 2.0$~s) and $\varepsilon=0.25$, (\ref{eq:bound}) predicts worst-case relative errors of 7.81\%, 5.21\%, 4.17\%, 3.12\%, and 2.08\% at 8, 12, 15, 20, and 30~FPS, respectively.
+
+\begin{algorithm}[t]
+\caption{Monotonic-Timestamp Run-Length FSM (MTRL-FSM)}
+\label{alg:fsm}
+\footnotesize
+\begin{algorithmic}[1]
+\Require Observation $o \in \{0,1,\varnothing\}$, monotonic clock $t_{\text{now}}$
+\Ensure State $S \in \{\texttt{UNK,OFF,ON,SLOW,FAST}\}$, freq. $\hat{f}$
+\If{$o = \varnothing$}
+    \State \Return $(\texttt{UNK}, 0)$ \textbf{if} $t_{\text{now}} - t_{\text{valid}} \ge 1.00$ \textbf{else} $(S_{\text{prev}}, \hat{f}_{\text{prev}})$
+\EndIf
+\State Update $t_{\text{valid}} \gets t_{\text{now}}$; append $(t_{\text{now}}, o)$; prune $t < t_{\text{now}} - 2.40$
+\State Compress queue into runs $\mathcal{R} = \{(s_j, t_{j,\text{s}}, t_{j,\text{e}})\}$
+\For{interior run $r_j \in \mathcal{R}$ with $s_{j-1} = s_{j+1}$}
+    \If{$t_{j,\text{e}} - t_{j,\text{s}} < 0.11$~s} \State Merge $r_j$ into neighbors \Comment{PWM filter} \EndIf
+\EndFor
+\State Compute duty $D$, edges $N_{\text{edge}}$, rising edges $\{t_m^\uparrow\}_{m=1}^M$
+\If{$N_{\text{edge}} \ge 3$ \textbf{and} $D \in [0.15, 0.85]$}
+    \State $\hat{f} \gets (M-1)/(t_M^\uparrow - t_1^\uparrow)$
+    \State \Return $(\texttt{FAST}, \hat{f})$ \textbf{if} $\hat{f} \ge 1.80$ \textbf{else} $(\texttt{SLOW}, \hat{f})$
+\EndIf
+\State \Return $(\texttt{ON}$ if $s_{\text{last}}=1$ else $\texttt{OFF}, 0)$ once stable $\ge 0.25$~s
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{IC3: 4D Quality-Gated Hyperspherical Fusion}
+SCRFD-10G runs every second frame on OpenVINO iGPU, with ByteTrack Kalman prediction interpolating intermediate frames. Before ArcFace-R50 extraction, candidates must satisfy four gates: $\min(w,h)\ge 55$~px, inter-ocular distance $\ge 20$~px, normalized $112\times 112$ Laplacian variance $V_{\text{blur}}\ge 50$, yaw ratio $r_{\text{yaw}}\in[0.32,3.10]$, and luma $L\in[35,235]$. Passing faces receive scalar quality weight $q_k = 0.45\min(1,V_{\text{blur}}/250) + 0.35\min(r_{\text{yaw}},r_{\text{yaw}}^{-1}) + 0.20(1-|L-135|/135)$, undergo five-point Umeyama alignment \cite{umeyama1991least}, and aggregate over $K=5$ trajectory frames on the unit hypersphere:
+\begin{equation}
+\begin{aligned}
+\bar{e} &= \frac{\sum_{k=1}^{K} q_k e_k}{\left\|\sum_{k=1}^{K} q_k e_k\right\|_2}, \\
+\texttt{KNOWN} &\Leftrightarrow (s_1 \ge \tau_{\text{high}}) \wedge (s_1 - s_2 \ge \delta),
+\end{aligned}
+\label{eq:fusion}
+\end{equation}
+where $\tau_{\text{high}}=0.45$, $\tau_{\text{low}}=0.30$, and Top-1/Top-2 margin $\delta=0.05$. Locked tracks re-verify once every 15 frames.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2_sci_signal_physics_fsm.pdf}
+\caption{Signal-light safety ablation, optical glare robustness, and MTRL-FSM error-bound validation. \textbf{a}, S2TLD 1080p five-model comparison showing that default augmentation reduces green AP@0.5 by 2.73\% and causes one fatal red-to-green error, whereas all semantically constrained models achieve zero fatal errors. \textbf{b}, Chromatic accuracy under LED white-core overexposure (Wilson 95\% CI error bars, $n=45$ per level): dual optical-halo verification preserves 100.0\% accuracy versus 88.9\% for pure MobileNetV3 (pooled 85\%--95\% Fisher exact $p=0.0016$). \textbf{c}, Empirical MTRL-FSM frequency errors under $\pm 25\%$ FPS jitter remain strictly below the analytical upper bound (\ref{eq:bound}); inset shows exact 110~ms PWM glitch step cutoff.}
+\label{fig:signal}
+\end{figure*}
+
+\section{Experiments and Statistical Validation}
+\subsection{Experimental Setup and Datasets}
+All models were trained on an NVIDIA T4 GPU (seed = 42) and deployed locally on an Intel Core i5-1340P host (16~GB RAM, Intel UHD Graphics, no discrete GPU) running OpenVINO 2026.5. Traffic-light evaluation uses S2TLD 1080p \cite{yang2022s2tld} (1,219 images, 2,435 boxes, 8:1:1 split; 2,070/365 stage-2 crops). Open-set 1:N face verification uses LFW \cite{huang2007lfw} (150 enrolled employees with 2 templates each, 448 unseen genuine probes, 300 unseen impostors). Industrial stack-light validation uses 900 real-background domain-randomized localization images (720/90/90), 1,200 eight-combination multi-label crops (1,080/120), and six continuous operational scenarios ($n=348$ steady-state frames).
+
+\begin{table}[t]
+\centering
+\caption{S2TLD 1080p Cross-Generation and Augmentation Ablation (Seed = 42)}
+\label{tab:s2tld}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+Model & Params & mAP50 & mAP50:95 & Green & R$\to$G & iGPU \\
+(Aug. Regime) & (M) & (\%) & (\%) & AP50 & Err. & (ms) \\
+\midrule
+YOLO11s (Default) & 9.46 & 92.79 & 44.36 & 84.41 & \textbf{1} & 34.8 \\
+YOLO11s (Safe) & 9.46 & 93.57 & 45.15 & 87.14 & 0 & 34.8 \\
+YOLO11n (Safe) & \textbf{2.62} & 94.35 & 43.01 & 89.12 & 0 & 17.5 \\
+YOLOv8s (Safe) & 11.17 & \textbf{94.97} & \textbf{47.79} & 90.38 & 0 & -- \\
+YOLO26s (NMS-Free) & 10.01 & 93.90 & 46.17 & \textbf{91.13} & 0 & \textbf{28.4} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Signal-Light Safety, Glare Robustness, and MTRL-FSM Bounds}
+Table~\ref{tab:s2tld} and Fig.~\ref{fig:signal}a confirm that default hue/flip augmentation degrades YOLO11s green AP@0.5 from 87.14\% to 84.41\% and introduces one fatal red-to-green error, whereas all four semantically constrained models achieve zero red-to-green misclassifications. Notably, YOLOv8s attains the highest overall mAP@0.5 (94.97\%) on this mid-scale dataset, while NMS-free YOLO26s achieves the highest green AP@0.5 (91.13\%) at 28.4~ms iGPU latency. Stage-2 MobileNetV3 achieves 98.90\% test accuracy (361/365, Wilson 95\% CI [97.22\%, 99.57\%]) with 177/177 red and 131/131 green recall.
+
+Under nighttime white-core saturation (Fig.~\ref{fig:signal}b), pure MobileNetV3 drops to 91.1\% (85\% core) and 88.9\% (95\% core, 40/45, Wilson CI [76.50\%, 95.16\%]), whereas dual optical-halo confirmation holds 100.0\% across all levels (45/45, CI [92.13\%, 100.0\%]; Fisher exact $p=0.0278$ at 95\% core, $p=0.0016$ pooled across 85\%--95\%, $n=90$). For industrial stack lights, YOLO11n reaches 98.02\% mAP@0.5, three-channel Sigmoid achieves 100.0\% exact match across all eight lamp combinations (120/120, Wilson CI [96.90\%, 100.0\%]), and MTRL-FSM achieves 100.0\% steady-state accuracy across all six scenarios (348/348, Wilson CI [98.91\%, 100.0\%]). Fig.~\ref{fig:signal}c verifies that all measured jittered frequency errors (0.0\%--2.0\%) lie strictly below the analytical bound (\ref{eq:bound}), while PWM glitches up to 90~ms are 100\% absorbed with a clean cutoff at 110~ms.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig3_sci_face_openset_edge.pdf}
+\caption{Open-set 1:N face verification statistics, blur stress testing, and Intel UHD iGPU scaling. \textbf{a}, LFW open-set ROC curves with stratified $B=2{,}000$ bootstrap 95\% confidence bands (Tier~3 AUC = 0.9967, Cohen's $d=7.19$, Mann-Whitney $p<10^{-100}$); inset shows genuine/impostor separation at $\tau_{\text{high}}=0.45$. \textbf{b}, Motion blur stress ($k=1$--13~px): unfiltered cosine similarity decays monotonically (Spearman $\rho=-1.00, p<10^{-4}$) while 4D quality gating ramps interception to 75.0\%, preserving 93.3\%--97.1\% TAR up to $k=7$~px. \textbf{c}, Single-frame P50 latency across backends, highlighting the counter-intuitive SCRFD-10G OpenVINO-CPU regression (135 vs. 96~ms) resolved by iGPU execution (28.6~ms, 4.7$\times$). \textbf{d}, Concurrent 1--4 stream \texttt{AsyncInferQueue} per-camera throughput relative to the 15~Hz Nyquist floor.}
+\label{fig:face_edge}
+\end{figure*}
+
+\subsection{Open-Set 1:N Face Statistics and Blur Stress}
+Table~\ref{tab:lfw} summarizes three-tier LFW ablation with $B=2{,}000$ stratified bootstrap 95\% CIs. Five-point Umeyama alignment increases TAR@FAR=0.1\% by +6.47\% (93.08\% to 99.55\%). On curated static LFW photos, Tier~2 and Tier~3 bootstrap CIs overlap closely (AUC 0.9971 vs. 0.9967); however, under controlled motion blur (Fig.~\ref{fig:face_edge}b), unfiltered cosine similarity drops monotonically from 0.6588 to 0.4531 (Spearman $\rho=-1.00, p<10^{-4}$), and the 4D quality gate adaptively intercepts 42.5\% ($k=7$~px) to 75.0\% ($k=13$~px) of degraded frames, protecting downstream verification precision.
+
+\begin{table}[t]
+\centering
+\caption{LFW Open-Set 1:N Ablation ($B=2{,}000$ Bootstrap 95\% CIs)}
+\label{tab:lfw}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+Pipeline Tier & TAR@FAR=0.1\% & EER (\%) & AUC [95\% CI] \\
+\midrule
+T1: Unaligned & 93.08\% & 2.33 & -- \\
+T2: +5-pt Align & 99.55\% [98.9, 100] & 0.39 [0.00, 0.95] & 0.9971 [0.991, 0.999] \\
+T3: +4D Q-Gate & 99.48\% [98.7, 100] & 0.46 [0.00, 0.98] & 0.9967 [0.990, 0.999] \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Export Fidelity, Heterogeneous iGPU Speedup, and Stability}
+Table~\ref{tab:export} audits ONNX FP32 versus OpenVINO CPU/iGPU numerical fidelity and latency. OpenVINO CPU matches ONNX FP32 within $10^{-6}$ MAE, while FP16 iGPU execution preserves output cosine similarity $\ge 0.999639$ across all models with 2.67$\times$--11.14$\times$ speedup (Fig.~\ref{fig:face_edge}c). Notably, SCRFD-10G exhibits a 40\% latency regression on OpenVINO CPU (135.0 vs. 96.3~ms ORT CPU) attributable to hybrid P/E-core scheduling across nine multi-scale heads, which disappears upon iGPU offloading (28.6~ms). Across 450 continuous six-model frames, end-to-end latency achieves P50 = 35.81~ms (mean 40.84$\pm$13.22~ms, P99 = 106.17~ms, 21.35~FPS) with +2.35~MB (+0.18\%) RSS drift. Multi-stream \texttt{AsyncInferQueue} tests (Fig.~\ref{fig:face_edge}d) confirm that stack-light monitoring sustains 18.0~FPS/stream at four concurrent cameras (71.9~FPS aggregate), exceeding the 15~Hz Nyquist threshold.
+
+\begin{table}[t]
+\centering
+\caption{Export Precision Audit (vs. ONNX FP32) and Intel UHD Latency}
+\label{tab:export}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{lccccc}
+\toprule
+Model & OV-CPU & iGPU & iGPU & P50 & Speedup \\
+ & MAE & MAE & CosSim & (ms) & vs. CPU \\
+\midrule
+SCRFD-10G & 2.00e-7 & 2.50e-3 & 0.999990 & 28.60 & 4.72$\times$ \\
+ArcFace-R50 & 9.00e-7 & 4.56e-3 & 0.999911 & 12.98 & 11.14$\times$ \\
+MobileNetV3 (TL) & 1.00e-6 & 6.39e-3 & 0.999967 & -- & -- \\
+MobileNetV3 (SL) & 1.60e-6 & 5.44e-2 & 0.999639 & -- & -- \\
+YOLO11s IR & 0.00e+0 & 7.76e-2 & 1.000000 & 34.77 & 3.10$\times$ \\
+YOLO26s IR & -- & -- & -- & 28.37 & 3.13$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations and Threats to Validity}
+Three boundaries constrain direct industrial generalization and guide future work. First, traffic-light validation relies on S2TLD 1080p; cross-dataset evaluation on BSTLD and LISA night/arrow splits is required to quantify regional domain shift. Second, industrial stack-light weights were trained on real urban backgrounds composited with physically rendered illuminated towers rather than multi-month factory footage containing oil film and weld-arc glare. Third, multi-stream benchmarks measured isolated model throughput under FP16; full six-model four-camera concurrent stress testing with NNCF INT8 post-training quantization remains open.
+
+\section{Conclusion}
+This study presented a physics-guided, decoupled visual perception framework enabling concurrent open-set 1:N face verification, road traffic-light recognition, and industrial stack-light state decoding on a discrete-GPU-free Intel UHD host. Semantic-constrained augmentation eliminated fatal red-to-green errors, dual optical-halo confirmation preserved 100.0\% accuracy under extreme white-core glare ($p=0.0016$), and MTRL-FSM satisfied analytical jitter error bounds with 110~ms PWM glitch immunity. OpenVINO iGPU offloading sustained 21.4~FPS six-model throughput and 18.0~FPS/stream four-camera stack-light scaling, validated by 15 automated full-stack tests.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
