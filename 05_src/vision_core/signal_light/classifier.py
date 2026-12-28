@@ -130,13 +130,15 @@ class OpticalHaloAnalyzer:
         if roi.size == 0 or inner.size == 0 or min(inner.shape[:2]) < 12:
             return True, {c: (None, 0.0) for c in tiers}
 
-        # Physical occlusion detection: dark uniform block with low saturation & low brightness peak
+        # Physical occlusion detection:
+        # (a) Pitch-dark uniform cover (when V<45, HSV saturation S=delta/V becomes numerically noisy)
+        # (b) Dim low-saturation uniform cover
         hsv_in = cv2.cvtColor(inner, cv2.COLOR_BGR2HSV)
         v95 = float(np.percentile(hsv_in[:, :, 2], 95))
         s90 = float(np.percentile(hsv_in[:, :, 1], 90))
         gray_in = cv2.cvtColor(inner, cv2.COLOR_BGR2GRAY)
         std_luma = float(np.std(gray_in))
-        if v95 < 75.0 and s90 < 45.0 and std_luma < 28.0:
+        if (v95 < 45.0 and std_luma < 16.0) or (v95 < 75.0 and s90 < 65.0 and std_luma < 28.0):
             return True, {c: (None, 0.0) for c in tiers}
 
         n = max(1, len(tiers))
@@ -231,9 +233,9 @@ class SignalLightClassifier:
             lbl_table = TRAFFIC_LABELS_4 if len(probs) == 4 else TRAFFIC_LABELS_8
             nn_label = lbl_table[idx] if idx < len(lbl_table) else "UNKNOWN"
             nn_conf = float(probs[idx])
-            # Cross-verify critical RED vs GREEN conflict using optical halo verifier
-            if self.enable_halo_verifier and nn_conf < 0.72 and halo_ok and halo_label in ("RED", "YELLOW", "GREEN"):
-                if halo_label not in nn_label:
+            # Cross-verify critical color conflicts using optical halo + vertical physical prior
+            if self.enable_halo_verifier and halo_ok and halo_label in ("RED", "YELLOW", "GREEN"):
+                if halo_label not in nn_label and (nn_conf < 0.72 or halo_conf >= 0.88):
                     return halo_label, round(0.5 * (nn_conf + halo_conf), 3), True, "mobilenet+halo_override"
             return nn_label, round(nn_conf, 3), halo_ok, "mobilenetv3+halo"
 

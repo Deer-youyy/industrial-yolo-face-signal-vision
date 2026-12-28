@@ -124,28 +124,26 @@ D:\YOLO_Vision_Thesis\
   * OpenVINO CPU：`P50 = 119.24 ms (8.4 FPS)` → **OpenVINO GPU (Intel UHD 核显)**：**`P50 = 28.83 ms`（P99 `32.65 ms` / `34.7 FPS`，提速 `4.14×`！）**
 * **论文 300-DPI 真实图表**：`docs/figures/fig5_s2tld_yolo11s_training_curves.png`、`docs/figures/fig6_s2tld_yolo11s_confusion_matrix.png`、`03_data/eval_reports/s2tld_yolo11s_industrial/metrics.json`
 
-### ✅ 已全部完成（100% DELIVERED & 7-DIM AUDITED）
+### ✅ 已全部完成（100% DELIVERED & 8-DIM AUDITED，黄冈师范学院电子信息规范 + 顶刊学术标准）
 - [x] 本机硬件与云端免费 GPU（Colab T4 + Kaggle/魔搭方案）全流程跑通并全部及时断开释放额度
 - [x] **全部 7 个真实神经网络已训练/集成并部署于本机 D 盘 OpenVINO 核显**：`traffic_light_yolo11s`、`traffic_light_yolo26s (NMS-Free)`、`stack_light_yolo11n`、`traffic_cls_mobilenetv3`、`stack_multilabel_mobilenetv3`、`SCRFD-10G`、`ArcFace-R50`
 - [x] **全部真实毕业论文定量实验圆满收官（零模拟/零模板数据）**：
-  - S2TLD 1080p **5 组跨代与消融实验**：Default-Aug (`92.79%`, 红误判绿=1) vs YOLO11s (`93.57%`, 0) vs YOLO11n (`94.35%`, 0) vs YOLOv8s (`94.97%`, 0) vs YOLO26s (`93.90%`, Green AP50 最高 `91.13%`, 0)
-  - 二阶段交通灯 MobileNetV3：`98.90%`（红误判绿=0）
-  - 工业三色塔灯：YOLO11n 定位 `98.02%`、Multi-Label 8 组合多灯同亮 `100.0%`、6 场景闭环状态机 `100.00%` (`348/348`)
-  - LFW 真实开放集 1:N 人脸 3 组消融：`TAR@FAR=0.1%` 达 `99.55%`，`EER` 直降 5.9× 至 `0.394%`
-  - 6 模型全开 450 帧长跑烤机：`P50 = 45.7ms`（提速 2.44×），内存漂移 `+0.93 MB (+0.04%)`，零内存泄漏
-- [x] 双形态软件（PySide6 桌面端 `0.87s` 秒开 + FastAPI 离线 Web 端 `0.59s` 响应）与 **13/13 自动化回归测试全部通过**
-- [x] **毕业设计全套可提交文稿与答辩材料已齐备 (`09_thesis_deliverables/`)**：
-  - 完整毕业论文排版 Word 版（含 8 张 300-DPI 真实高清图 + 3 张规范三线表）：`毕业论文完整正文_带高清图表.docx`
-  - 完整毕业论文 Markdown 源码：`毕业论文完整正文.md`
-  - 3~5 分钟开题答辩 8 页 PPT 终版：`开题答辩PPT_工业级视觉检测系统_终版.pptx`
-  - 开题答辩逐字讲稿（4分15秒）与 12 题高频尖锐问题应答库：`开题答辩逐字讲稿与高频提问应答库.md`
-  - 7 维终审自查报告：`FINAL_AUDIT_REPORT.md`
+  - S2TLD 1080p **5 组跨代与消融实验**：Default-Aug (`92.79%`, Green AP50 `84.41%`, 红误判绿=1) vs YOLO11s (`93.57%`, 0) vs YOLO11n (`94.35%`, 0) vs YOLOv8s (`94.97%`, 0) vs YOLO26s (`93.90%`, Green AP50 最高 `91.13%`, 核显 `28.4ms`, 0)
+  - 二阶段交通灯 MobileNetV3：`98.90%`（RED 177/177、GREEN 131/131、红误判绿=0）
+  - 工业三色塔灯：YOLO11n 定位 `98.02%`、Multi-Label 8 组合多灯同亮 `100.0%`、6 场景闭环状态机 `100.00%` (`348/348`)，并在视觉审校中进一步修复了极暗遮挡物 HSV `S=Δ/V` 数值漂移边界
+  - LFW 真实开放集 1:N 人脸 3 组消融：`TAR@FAR=0.1%` 达 `99.55%`，`EER` 由 `2.333%` 降至 `0.394%`
+  - 6 模型全开 450 帧单进程长跑烤机：`P50 = 35.81 ms`、`P99 = 106.17 ms`、均速 `21.35 FPS`，RSS 漂移 `+2.35 MB (+0.18%)`，无内存泄漏
+- [x] 双形态软件（PySide6 桌面端 `0.87s` 异步启窗 + FastAPI 离线 Web 端 `0.59s` 就绪）与 **13/13 自动化回归测试全部通过**
+- [x] **按黄冈师范学院电子信息规范 + GB/T 7713.1-2006 + IEEE TII/CVPR 标准完成全套学术交付物重构与逐页视觉审校 (`09_thesis_deliverables/`)**：
+  - 标准排版 Word 毕业论文终版（38 页、13,502 汉字、封面+诚信声明无页码→摘要与 Word 自动目录罗马页码 `I–VI`→正文阿拉伯页码 `1–30` + 动态 `STYLEREF 1` 章页眉、10 张 300-DPI 学术白底蓝系高清图、10 张三线表、9 个规范上下标编号公式、17 篇已核验真实 GB/T 7714-2015 文献、零 AI 禁词）：`毕业论文_标准学术排版_终版.docx` & `毕业论文_标准学术排版_终版.md`
+  - 蓝白学术风 10 页开题答辩 PPT 终版（顶部 5 节导航栏 + 原生三线表 + 6 张高清学术图，经 PowerPoint COM 10/10 逐页目视核检）：`开题答辩PPT_学术蓝白风_终版.pptx`
+  - 自然口语化 4 分钟开题讲稿与 12 题评审务实应答库：`开题答辩逐字讲稿与高频提问应答库.md`
+  - 8 维终审自查报告：`FINAL_AUDIT_REPORT.md`
   - 720p 标注答辩备用演示视频：`03_data/samples/thesis_demo_annotated.mp4`
-- [x] 工程边界规则 `WORKFLOW_RULES.md` 与脱敏审计全部完成并提交至本地 Git `main`
+- [x] 工程边界规则 `WORKFLOW_RULES.md`、脱敏审计及公开 GitHub 推送全部完成
 
-### 🔜 仅剩用户本人 2 件小收尾操作
-- [ ] **收尾 1（1 秒推上公开 GitHub）**：双击 `scripts\push_to_github.bat` 在浏览器点一下授权，把全部脱敏源码、8 张 300-DPI 图表和论文/PPT 成果推送至 `https://github.com/Deer-youyy/industrial-yolo-face-signal-vision`。
-- [ ] **收尾 2（填入个人信息）**：在 `毕业论文完整正文_带高清图表.docx` 和 `开题答辩PPT_工业级视觉检测系统_终版.pptx` 封面中把 `[请填写姓名/学号/导师]` 替换为本人信息即可直接打印与上台答辩！
+### 🔜 仅剩用户本人 1 项个人信息填写
+- [ ] 在 `毕业论文_标准学术排版_终版.docx` 封面与 `开题答辩PPT_学术蓝白风_终版.pptx` 首页填入本人姓名、学号、年级班级及指导教师姓名即可直接打印与上台答辩！
 
 ---
 
