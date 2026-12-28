@@ -41,9 +41,11 @@ Thumbs.db
 *.tar.gz
 *.parquet
 
-# Secrets / Environment Files
+# Secrets / Environment / Office Lock Files
 .env
 .env.*
 *.pem
 *.key
 kaggle.json
+~$*
+*.tmp

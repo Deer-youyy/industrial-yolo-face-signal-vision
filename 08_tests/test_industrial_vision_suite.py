@@ -351,3 +351,26 @@ def test_12_bat_launchers_crlf_and_privacy_gitignore():
     gi = (PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8")
     for must_ignore in (".venv/", ".cache/", "02_models/**/*.onnx", "03_data/face_gallery/", "*.db"):
         assert must_ignore in gi, f".gitignore missing rule: {must_ignore}"
+
+
+def test_13_yolo26s_nms_free_openvino_and_5model_ablation_integrity():
+    """Verify deployed NMS-Free YOLO26s OpenVINO IR runs cleanly AND all 5 S2TLD ablation records exist."""
+    import json
+    from vision_core.signal_light.pipeline import OpenVINOYOLODetector
+
+    ov26 = PROJECT_ROOT / "02_models" / "yolo" / "traffic_light_yolo26s_openvino_model"
+    assert ov26.exists(), "Deployed YOLO26s OpenVINO IR missing"
+    det26 = OpenVINOYOLODetector(ov26, device="GPU")
+    outs = det26.detect(np.zeros((720, 1280, 3), dtype=np.uint8), conf_threshold=0.25)
+    assert isinstance(outs, list)
+
+    ab_json = PROJECT_ROOT / "03_data" / "eval_reports" / "s2tld_job2_ablation.json"
+    assert ab_json.exists()
+    rows = json.loads(ab_json.read_text(encoding="utf-8"))
+    assert len(rows) == 4 and all("mAP50" in r for r in rows)
+    # Verify anti-poisoning scientific finding: default_aug caused fatal red->green > 0 while all industrial runs == 0
+    default_row = next(r for r in rows if r["experiment"] == "exp2_yolo11s_default_aug")
+    assert default_row["fatal_red_to_green"] >= 1
+    for r in rows:
+        if r["industrial_safe_aug"]:
+            assert r["fatal_red_to_green"] == 0

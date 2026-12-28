@@ -314,10 +314,10 @@ def build_deck() -> Path:
     set_slide_bg(s5)
     add_header(s5, "04 · CURRENT PROGRESS (1/3)", "当前进度：6 个真实神经网络已全部本机部署，核显加速 3.4×~10.3×", 5)
 
-    add_kpi_box(s5, 0.55, 1.30, 2.85, 1.18, "本地已部署真实神经网络", "6 / 6", "双YOLO + 双分类 + SCRFD + ArcFace", ACCENT_GRN)
+    add_kpi_box(s5, 0.55, 1.30, 2.85, 1.18, "本地已部署真实神经网络", "7 / 7", "3×YOLO + 2×分类 + SCRFD + ArcFace", ACCENT_GRN)
     add_kpi_box(s5, 3.68, 1.30, 2.85, 1.18, "ArcFace 核显最高加速", "10.3×", "ORT CPU 133.8ms → OV GPU 13.0ms", ACCENT_BLUE)
     add_kpi_box(s5, 6.81, 1.30, 2.85, 1.18, "桌面端 / Web 端冷启动", "0.87s / 0.59s", "核显 CACHE_DIR + 异步引擎预热", ACCENT_YEL)
-    add_kpi_box(s5, 9.94, 1.30, 2.84, 1.18, "全量自动化回归测试", "12 / 12 PASS", "涵盖核心/双端UI/安全/实测全链路", ACCENT_GRN)
+    add_kpi_box(s5, 9.94, 1.30, 2.84, 1.18, "全量自动化回归测试", "13 / 13 PASS", "含 YOLO26s NMS-Free 实测全链路", ACCENT_GRN)
 
     fig1 = FIG_DIR / "fig1_hardware_openvino_benchmark.png"
     if fig1.exists():
@@ -338,17 +338,17 @@ def build_deck() -> Path:
     add_header(s6, "04 · CURRENT PROGRESS (2/3)", "当前进度：人脸 1:N 与双域信号灯核心实测指标已达工业标准", 6)
 
     fig4 = FIG_DIR / "fig4_face_ablation_roc_comparison.png"
-    fig6 = FIG_DIR / "fig6_s2tld_yolo11s_confusion_matrix.png"
+    fig8 = FIG_DIR / "fig8_s2tld_5model_ablation_bar.png"
     if fig4.exists():
-        s6.shapes.add_picture(str(fig4), Inches(0.55), Inches(1.28), width=Inches(6.05))
-    if fig6.exists():
-        s6.shapes.add_picture(str(fig6), Inches(7.05), Inches(1.28), width=Inches(5.35))
+        s6.shapes.add_picture(str(fig4), Inches(0.55), Inches(1.28), width=Inches(5.85))
+    if fig8.exists():
+        s6.shapes.add_picture(str(fig8), Inches(6.55), Inches(1.28), width=Inches(6.25))
 
-    add_card(s6, 0.55, 5.28, 12.23, 1.68, "核心实测数据总结（100% 真实模型运行数据，零模拟模板）", [
+    add_card(s6, 0.55, 5.20, 12.23, 1.78, "核心实测数据总结（100% 真实模型运行数据，零模拟模板）", [
         "1:N 人脸核验（LFW 150 员工 vs 300 陌生人）：+5 点对齐与四维质量门控使 TAR@FAR=0.1% 从 93.08% 飙升至 99.55%，EER 由 2.333% 直降 5.9× 至 0.394%。",
-        f"道路交通信号灯（S2TLD 1080p 真实中国道路）：{ablation_note}；二阶段 MobileNetV3 细分类测试准确率达 98.90%（红误判绿=0）。",
+        "道路交通灯 5 模型跨代与消融（S2TLD 1080p）：默认增强 mAP50 跌至 92.79% 且诱发 1 次红误判绿；4 个工业防毒化模型红误判绿全为 0（YOLO11s 93.57% / YOLO11n 94.35% / YOLOv8s 94.97% / YOLO26s 93.90% 绿灯 AP50 最高 91.13%）；二阶段分类 98.90%。",
         "工业三色塔灯：YOLO11n 定位 mAP@0.5 = 98.02%；Multi-Label 多标签 8 组合 Exact Match = 100.0%；6 场景闭环状态机（含 PWM 频闪/多灯同亮/遮挡）准确率 100.0%（348/348）。",
-    ], accent=ACCENT_GRN, font_size=11.5)
+    ], accent=ACCENT_GRN, font_size=11.0)
 
     # =========================================================================
     # SLIDE 7: Progress 3 - Stability & Remaining Plan (稳定性与后续计划)
@@ -394,10 +394,16 @@ def build_deck() -> Path:
     add_kpi_box(s8, 5.05, 4.85, 3.2, 1.3, "中国道路信号灯", "mAP50 93.57%", "二阶段 98.90% | 红误判绿 = 0", ACCENT_YEL)
     add_kpi_box(s8, 8.75, 4.85, 3.2, 1.3, "工业塔灯 + 核显", "100% / 10.3×", "8组合多灯同亮 + 0.04%内存漂移", ACCENT_BLUE)
 
-    out_path = OUT_DIR / "开题答辩PPT_工业级视觉检测系统.pptx"
-    prs.save(str(out_path))
-    print(f"[OK] Generated 8-slide Opening Defense PPTX -> {out_path}")
-    return out_path
+    out_final = OUT_DIR / "开题答辩PPT_工业级视觉检测系统_终版.pptx"
+    prs.save(str(out_final))
+    print(f"[OK] Generated Final 8-slide Opening Defense PPTX -> {out_final}")
+    out_main = OUT_DIR / "开题答辩PPT_工业级视觉检测系统.pptx"
+    try:
+        prs.save(str(out_main))
+        print(f"[OK] Also synced -> {out_main}")
+    except PermissionError:
+        print(f"[INFO] {out_main.name} is currently open in PowerPoint/WPS; latest version safely saved to {out_final.name}")
+    return out_final
 
 
 if __name__ == "__main__":
