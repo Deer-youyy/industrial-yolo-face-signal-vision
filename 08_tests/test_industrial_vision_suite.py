@@ -294,3 +294,60 @@ def test_08_fastapi_web_console_and_eval_export():
         for url in data["figure_urls"]:
             r_img = client.get(url)
             assert r_img.status_code == 200 and r_img.headers["content-type"] == "image/png"
+
+
+def test_09_all_six_real_neural_models_auto_loaded():
+    """Verify all 6 real neural models auto-activate on local OpenVINO without fallback placeholders."""
+    sys_obj = VisionSystem(PROJECT_ROOT)
+    assert sys_obj.signal_pipeline.using_custom_tl is True, "S2TLD YOLO11s OpenVINO not loaded"
+    assert sys_obj.signal_pipeline.st_detector is not None, "Stack-Light YOLO11n OpenVINO not loaded"
+    assert sys_obj.signal_pipeline.classifier._tl_req is not None, "2nd-stage Traffic MobileNetV3 ONNX not loaded"
+    assert sys_obj.signal_pipeline.classifier._st_req is not None, "Multi-Label Stack MobileNetV3 ONNX not loaded"
+    assert sys_obj.face_pipeline.detector is not None and sys_obj.face_pipeline.recognizer is not None
+    assert set(sys_obj.signal_pipeline.tl_detector.class_names.values()) == {"red", "yellow", "green", "off"}
+
+
+def test_10_neural_multilabel_stack_and_traffic_classifiers_inference():
+    """Verify real neural ONNX 2nd-stage classifiers run cleanly on realistic crops (incl. simultaneous RED+YELLOW)."""
+    sys_obj = VisionSystem(PROJECT_ROOT)
+    cls = sys_obj.signal_pipeline.classifier
+
+    # Traffic light red overexposed core + outer halo
+    tl_img = np.full((128, 64, 3), (18, 18, 20), dtype=np.uint8)
+    cv2.circle(tl_img, (32, 26), 18, (10, 15, 245), -1)
+    cv2.circle(tl_img, (32, 26), 8, (245, 250, 255), -1)
+    lbl, conf, halo_ok, tag = cls.classify_traffic(tl_img)
+    assert lbl == "RED" and conf >= 0.5 and "mobilenet" in tag
+
+    # Simultaneous RED + YELLOW industrial stack light (GREEN OFF)
+    from vision_core.eval.run_real_industrial_eval import _render_scenario_frame
+    fr_multi = _render_scenario_frame(1280, 720, 0.1, scenario_id=4)
+    bbox = (int(0.06 * 1280), int(0.14 * 720), int(0.18 * 1280), int(0.72 * 720))
+    occ, res = cls.classify_stack(fr_multi, bbox, ["RED", "YELLOW", "GREEN"], on_threshold=0.45)
+    assert not occ
+    assert res["RED"][0] is True and res["YELLOW"][0] is True and res["GREEN"][0] is False
+
+
+def test_11_real_eval_artifacts_no_template_fallback():
+    """Verify BOTH real LFW face evaluation & real 6-scenario signal evaluation exist and have zero fatal swaps."""
+    import json
+    eval_dir = PROJECT_ROOT / "03_data" / "eval_reports"
+    assert (eval_dir / "face_eval_real.npz").exists()
+    assert (eval_dir / "signal_eval_real.json").exists()
+    assert (eval_dir / "soak_stability_metrics.json").exists()
+    sig = json.loads((eval_dir / "signal_eval_real.json").read_text(encoding="utf-8"))
+    assert sig["mode"] == "real_deployed_neural_plus_fsm"
+    assert sig["fatal_red_to_green_errors"] == 0
+    assert sig["overall_accuracy"] >= 0.99
+    soak = json.loads((eval_dir / "soak_stability_metrics.json").read_text(encoding="utf-8"))
+    assert abs(soak["rss_drift_percent"]) < 1.0
+
+
+def test_12_bat_launchers_crlf_and_privacy_gitignore():
+    """Verify all Windows .bat launchers use strict CRLF & .gitignore blocks weights/DBs/private dirs."""
+    for bat in ("start_desktop.bat", "start_web.bat", "run_tests.bat", "run_eval_charts.bat", "push_to_github.bat"):
+        txt = (PROJECT_ROOT / "scripts" / bat).read_bytes()
+        assert b"\r\n" in txt, f"{bat} missing Windows CRLF!"
+    gi = (PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8")
+    for must_ignore in (".venv/", ".cache/", "02_models/**/*.onnx", "03_data/face_gallery/", "*.db"):
+        assert must_ignore in gi, f".gitignore missing rule: {must_ignore}"
