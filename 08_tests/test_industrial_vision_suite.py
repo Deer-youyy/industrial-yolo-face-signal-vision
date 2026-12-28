@@ -374,3 +374,64 @@ def test_13_yolo26s_nms_free_openvino_and_5model_ablation_integrity():
     for r in rows:
         if r["industrial_safe_aug"]:
             assert r["fatal_red_to_green"] == 0
+
+
+def test_14_industrial_register_fail_safe_encoding(tmp_path):
+    """Verify optional Modbus Holding Register encoding & Fail-Safe bitmask behavior."""
+    from vision_core.integrations import FAIL_SAFE_BIT, JSONLEventSink, encode_industrial_registers
+    from vision_core.types import CameraHealth, FrameTelemetry, LampChannelStatus, PipelineResult, StackLightResult
+
+    # Case 1: Normal multi-lamp RED STEADY + YELLOW BLINK_SLOW
+    tel = FrameTelemetry(
+        timestamp=1.0, frame_index=10, fps=20.0, total_ms=35.0,
+        face_ms=12.0, signal_ms=18.0, cpu_percent=25.0, ram_percent=50.0,
+        device="GPU", mode="all", source="sim://demo",
+    )
+    st_multi = StackLightResult(
+        machine_id="MACHINE_01",
+        machine_name="1号机台",
+        bbox=(0, 0, 100, 300),
+        occluded=False,
+        channels={
+            "RED": LampChannelStatus("RED", True, 0.95, "STEADY_ON", 0.0, 1.0),
+            "YELLOW": LampChannelStatus("YELLOW", True, 0.90, "BLINK_SLOW", 1.0, 0.5),
+            "GREEN": LampChannelStatus("GREEN", False, 0.02, "OFF", 0.0, 0.0),
+        },
+        summary_label="RED:常亮 + YELLOW:慢闪(1.0Hz)",
+    )
+    res_ok = PipelineResult(telemetry=tel, camera_health=CameraHealth(True, "OK", 120.0, 200.0, "ok"), stack_lights=[st_multi])
+    regs = encode_industrial_registers(res_ok)
+    assert regs.reg_40001_health == 1
+    assert (regs.reg_40005_stack_bitmask & FAIL_SAFE_BIT) == 0
+    assert (regs.reg_40005_stack_bitmask & 0b111) == 0b001  # RED STEADY_ON
+    assert ((regs.reg_40005_stack_bitmask >> 3) & 0b111) == 0b011  # YELLOW BLINK_SLOW
+    assert regs.reg_40007_yellow_hz_x10 == 10
+
+    # Case 2: Camera error -> MUST assert FAIL_SAFE_BIT!
+    res_err = PipelineResult(telemetry=tel, camera_health=CameraHealth(False, "DARK", 5.0, 2.0, "dark"), stack_lights=[st_multi])
+    regs_err = encode_industrial_registers(res_err)
+    assert regs_err.reg_40001_health == 0
+    assert (regs_err.reg_40005_stack_bitmask & FAIL_SAFE_BIT) != 0
+
+    # Case 3: JSONL sink disabled by default writes nothing; enabled writes valid JSONL
+    sink_off = JSONLEventSink(tmp_path / "off.jsonl", enabled=False)
+    sink_off.emit(res_ok)
+    assert not (tmp_path / "off.jsonl").exists()
+    sink_on = JSONLEventSink(tmp_path / "on.jsonl", enabled=True)
+    sink_on.emit(res_ok)
+    assert (tmp_path / "on.jsonl").exists() and len((tmp_path / "on.jsonl").read_text(encoding="utf-8").strip()) > 10
+
+
+def test_15_advanced_benchmarks_and_canonical_sync():
+    """Verify advanced sensitivity, multi-stream concurrency, and perturbation stress artifacts exist & pass checks."""
+    import json
+    eval_dir = PROJECT_ROOT / "03_data" / "eval_reports"
+    canon = eval_dir / "canonical_hardware_benchmark.json"
+    adv = eval_dir / "advanced_industrial_benchmarks.json"
+    assert canon.exists() and adv.exists()
+    d = json.loads(adv.read_text(encoding="utf-8"))
+    assert len(d["exp_c_multistream_igpu"]["models"]) >= 3
+    assert d["exp_d_robustness"]["night_glare"]["dual_halo_verified_acc_pct"][-1] >= d["exp_d_robustness"]["night_glare"]["pure_mobilenet_acc_pct"][-1]
+    assert (PROJECT_ROOT / "docs" / "figures" / "fig10_sensitivity_and_concurrency.png").exists()
+    assert (PROJECT_ROOT / "docs" / "figures" / "fig11_robustness_degradation_stress.png").exists()
+

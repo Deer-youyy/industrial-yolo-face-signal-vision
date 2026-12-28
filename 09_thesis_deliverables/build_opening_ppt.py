@@ -1,20 +1,21 @@
 """
-Blue-White Academic Opening Defense PPT Generator (Huanggang Normal University / Tsinghua / IEEE Style).
-Produces a restrained, publication-grade 10-slide 16:9 presentation with:
-  - Pure white canvas (#FFFFFF), Academic Navy (#0F356B), Steel Blue (#2B6CB0), Ice Tint (#F4F7FB)
-  - Fixed top 5-section academic navigation breadcrumb & clean footer pagination
-  - Native PowerPoint Three-Line Tables (三线表) & 300-DPI academic figures (fig0, fig1, fig4, fig7, fig8, fig9)
-  - Zero emojis, zero exclamation marks, zero LLM clichés, 100% real local experimental metrics
+Authentic, Clean, Human-Style Blue-White Opening Defense PPT Generator (8 Slides, 3-5 min).
+Designed to look genuinely hand-crafted by a diligent senior undergraduate in PowerPoint/WPS:
+  - Pure white canvas (#FFFFFF), classic university blue (#1B4F9C), soft tint (#EDF4FC), zero drop-shadows
+  - Simple clean header (no flashy corporate top nav bar), generous whitespace, 14.5-16.5pt readable body
+  - Native PowerPoint simple flowchart blocks on Slide 5 + simple clean tables + 2 crisp charts on Slide 7
+  - Strictly covers the 4 items requested by the defense notice: 研究背景、研究意义、设计方案、当前进度与计划
 Output:
-  D:\YOLO_Vision_Thesis\09_thesis_deliverables\开题答辩PPT_学术蓝白风_终版.pptx
+  D:\YOLO_Vision_Thesis\09_thesis_deliverables\开题答辩PPT_自然蓝白风_推荐.pptx
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import List, Tuple
+from typing import List
 
+from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
@@ -29,47 +30,28 @@ FIG_DIR = PROJECT_ROOT / "docs" / "figures"
 OUT_DIR = PROJECT_ROOT / "09_thesis_deliverables"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-# Academic Blue-White Palette (Aligned with Huanggang Normal University VI Blue)
+# Clean Classic University Blue-White Palette
 WHITE = RGBColor(255, 255, 255)
-NAVY = RGBColor(15, 53, 107)       # #0F356B Primary Academic Navy
-BLUE = RGBColor(43, 108, 176)      # #2B6CB0 Secondary Steel Blue
-SKY = RGBColor(91, 155, 213)       # #5B9BD5 Subtle Accent
-ICE = RGBColor(244, 247, 251)      # #F4F7FB Card Fill
-ICE_DARK = RGBColor(232, 240, 250) # #E8F0FA Highlight Strip
-BORDER = RGBColor(203, 213, 225)   # #CBD5E1 Hairline Border
-CHARCOAL = RGBColor(31, 41, 55)    # #1F2937 Main Body Text
-MUTED = RGBColor(100, 116, 139)    # #64748B Secondary Text
-BRICK = RGBColor(185, 28, 28)      # #B91C1C Restrained Warning
-FOREST = RGBColor(22, 101, 52)     # #166534 Restrained Pass
+BLUE_MAIN = RGBColor(27, 79, 156)     # #1B4F9C Classic University Blue
+BLUE_SUB = RGBColor(52, 118, 196)     # #3476C4 Clean Medium Blue
+BLUE_TINT = RGBColor(237, 244, 252)   # #EDF4FC Soft Ice Blue
+GRAY_LINE = RGBColor(208, 218, 230)   # #D0DAE6 Subtle Divider
+TEXT_DARK = RGBColor(38, 38, 38)      # #262626 Crisp Body Text
+TEXT_GRAY = RGBColor(108, 117, 125)   # #6C757D Muted Caption
+RED_NOTE = RGBColor(180, 40, 40)
 
-FONT_CN = "微软雅黑"
-FONT_EN = "Calibri"
-TOTAL_SLIDES = 10
-
-NAV_SECTIONS = [
-    "01 研究背景与意义",
-    "02 国内外现状",
-    "03 系统设计方案",
-    "04 当前实验进展",
-    "05 后续工作计划",
-]
+FONT_CN = "Microsoft YaHei"
+TOTAL_SLIDES = 8
 
 
-def _load_metrics() -> dict:
-    def rd(p: Path):
-        return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
-
-    rep_dirs = sorted(EVAL_DIR.glob("report_*"), reverse=True)
-    return {
-        "exp1": rd(EVAL_DIR / "s2tld_yolo11s_industrial" / "metrics.json"),
-        "job1": rd(EVAL_DIR / "job1_industrial_models" / "job1_metrics.json"),
-        "job2": rd(EVAL_DIR / "s2tld_job2_ablation.json"),
-        "lfw": rd(EVAL_DIR / "lfw_ablation_results.json"),
-        "sig": rd(EVAL_DIR / "signal_eval_real.json"),
-        "soak": rd(EVAL_DIR / "soak_stability_metrics.json"),
-        "hw": rd(rep_dirs[0] / "summary.json").get("hardware_benchmark_ms", {}) if rep_dirs else {},
-        "y26": rd(EVAL_DIR / "yolo26s_local_bench.json"),
-    }
+def _no_shadow(shape) -> None:
+    """Remove PowerPoint's default drop shadow so shapes look clean, flat, and authentic."""
+    shape.shadow.inherit = False
+    spPr = shape._element.spPr
+    effectLst = spPr.find(qn("a:effectLst"))
+    if effectLst is None:
+        effectLst = OxmlElement("a:effectLst")
+        spPr.append(effectLst)
 
 
 def _set_bg_white(slide) -> None:
@@ -78,662 +60,443 @@ def _set_bg_white(slide) -> None:
     fill.fore_color.rgb = WHITE
 
 
-def _set_cell_border(cell, top=None, bottom=None, left=None, right=None) -> None:
-    """Apply clean three-line academic borders to a pptx table cell."""
-    tcPr = cell._tc.get_or_add_tcPr()
-    for tag, spec in [("lnT", top), ("lnB", bottom), ("lnL", left), ("lnR", right)]:
-        existing = tcPr.find(qn(f"a:{tag}"))
-        if existing is not None:
-            tcPr.remove(existing)
-        ln = OxmlElement(f"a:{tag}")
-        if spec is None:
-            noFill = OxmlElement("a:noFill")
-            ln.append(noFill)
-        else:
-            width_pt, hex_col = spec
-            ln.set("w", str(int(width_pt * 12700)))
-            ln.set("cap", "flat")
-            solidFill = OxmlElement("a:solidFill")
-            srgb = OxmlElement("a:srgbClr")
-            srgb.set("val", hex_col)
-            solidFill.append(srgb)
-            ln.append(solidFill)
-        tcPr.append(ln)
+def _set_run_font(run, size_pt: float, color: RGBColor = TEXT_DARK, bold: bool = False, font_name: str = FONT_CN) -> None:
+    run.font.name = font_name
+    run.font.size = Pt(size_pt)
+    run.font.bold = bold
+    run.font.color.rgb = color
+    rPr = run._r.get_or_add_rPr()
+    ea = rPr.find(qn("a:ea"))
+    if ea is None:
+        ea = OxmlElement("a:ea")
+        rPr.append(ea)
+    ea.set("typeface", font_name)
 
 
-def _add_three_line_table(
-    slide,
-    left: float,
-    top: float,
-    width: float,
-    height: float,
-    headers: List[str],
-    rows: List[List[str]],
-    col_widths: List[float] | None = None,
-    font_size: float = 10.5,
-    highlight_row: int | None = None,
-):
-    n_rows = len(rows) + 1
-    n_cols = len(headers)
-    shape = slide.shapes.add_table(n_rows, n_cols, Inches(left), Inches(top), Inches(width), Inches(height))
+def _add_clean_header(slide, title: str, page_num: int) -> None:
+    """Simple, authentic undergraduate slide header: thin blue top bar + clean title + hairline."""
+    top_stripe = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.333), Inches(0.10))
+    top_stripe.fill.solid(); top_stripe.fill.fore_color.rgb = BLUE_MAIN; top_stripe.line.fill.background()
+    _no_shadow(top_stripe)
+
+    # Small blue vertical accent beside title
+    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.65), Inches(0.42), Inches(0.10), Inches(0.46))
+    bar.fill.solid(); bar.fill.fore_color.rgb = BLUE_MAIN; bar.line.fill.background()
+    _no_shadow(bar)
+
+    tb_t = slide.shapes.add_textbox(Inches(0.88), Inches(0.36), Inches(10.5), Inches(0.58))
+    p = tb_t.text_frame.paragraphs[0]
+    r = p.add_run(); r.text = title
+    _set_run_font(r, 23, BLUE_MAIN, bold=True)
+
+    # Thin divider line under title
+    hr = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.65), Inches(1.02), Inches(12.03), Inches(0.02))
+    hr.fill.solid(); hr.fill.fore_color.rgb = GRAY_LINE; hr.line.fill.background()
+    _no_shadow(hr)
+
+    # Simple subtle footer
+    tb_fl = slide.shapes.add_textbox(Inches(0.65), Inches(7.02), Inches(8.0), Inches(0.32))
+    pf = tb_fl.text_frame.paragraphs[0]
+    rf = pf.add_run(); rf.text = "黄冈师范学院  物理与电信学院  ·  毕业设计开题答辩"
+    _set_run_font(rf, 10, TEXT_GRAY)
+
+    tb_pg = slide.shapes.add_textbox(Inches(11.6), Inches(7.02), Inches(1.08), Inches(0.32))
+    pp = tb_pg.text_frame.paragraphs[0]; pp.alignment = PP_ALIGN.RIGHT
+    rp = pp.add_run(); rp.text = f"{page_num} / {TOTAL_SLIDES}"
+    _set_run_font(rp, 10.5, BLUE_MAIN, bold=True)
+
+
+def _add_flow_box(slide, left: float, top: float, width: float, height: float, text: str, fill_rgb=BLUE_TINT, border_rgb=BLUE_SUB, text_rgb=TEXT_DARK, size_pt=12.5, bold=False):
+    sh = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(left), Inches(top), Inches(width), Inches(height))
+    sh.adjustments[0] = 0.08
+    sh.fill.solid(); sh.fill.fore_color.rgb = fill_rgb
+    sh.line.color.rgb = border_rgb; sh.line.width = Pt(1.2)
+    _no_shadow(sh)
+    tf = sh.text_frame
+    tf.word_wrap = True
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    tf.margin_left = Inches(0.10); tf.margin_right = Inches(0.10)
+    for i, line in enumerate(text.split("\n")):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.alignment = PP_ALIGN.CENTER
+        p.space_after = Pt(2)
+        r = p.add_run(); r.text = line
+        _set_run_font(r, size_pt if i == 0 else size_pt - 1.2, text_rgb, bold=(bold or i == 0))
+    return sh
+
+
+def _add_arrow(slide, left: float, top: float, width: float, height: float, direction: str = "right"):
+    shape_type = MSO_SHAPE.RIGHT_ARROW if direction == "right" else MSO_SHAPE.DOWN_ARROW
+    arr = slide.shapes.add_shape(shape_type, Inches(left), Inches(top), Inches(width), Inches(height))
+    arr.fill.solid(); arr.fill.fore_color.rgb = BLUE_SUB
+    arr.line.fill.background()
+    _no_shadow(arr)
+    return arr
+
+
+def _add_bullet_list(slide, left: float, top: float, width: float, height: float, items: List[tuple], size_pt: float = 14.5, space_after_pt: float = 12.0):
+    """Clean human-style bullet list: bold blue lead-in + concise plain-language explanation."""
+    tb = slide.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
+    tf = tb.text_frame
+    tf.word_wrap = True
+    for i, (lead, body) in enumerate(items):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.space_after = Pt(space_after_pt)
+        p.line_spacing = 1.32
+        r0 = p.add_run(); r0.text = "●  "
+        _set_run_font(r0, size_pt - 3.0, BLUE_SUB)
+        if lead:
+            r1 = p.add_run(); r1.text = lead
+            _set_run_font(r1, size_pt, BLUE_MAIN, bold=True)
+        r2 = p.add_run(); r2.text = body
+        _set_run_font(r2, size_pt, TEXT_DARK)
+
+
+def _add_simple_table(slide, left: float, top: float, width: float, height: float, headers: List[str], rows: List[List[str]], col_widths: List[float], font_size: float = 12.0):
+    shape = slide.shapes.add_table(len(rows) + 1, len(headers), Inches(left), Inches(top), Inches(width), Inches(height))
     tbl = shape.table
     tbl.first_row = False
     tbl.horz_banding = False
+    for idx, cw in enumerate(col_widths):
+        tbl.columns[idx].width = Inches(cw)
 
-    if col_widths:
-        for i, cw in enumerate(col_widths):
-            tbl.columns[i].width = Inches(cw)
+    for j, h in enumerate(headers):
+        c = tbl.cell(0, j)
+        c.vertical_anchor = MSO_ANCHOR.MIDDLE
+        c.fill.solid(); c.fill.fore_color.rgb = BLUE_MAIN
+        p = c.text_frame.paragraphs[0]; p.alignment = PP_ALIGN.CENTER
+        r = p.add_run(); r.text = h
+        _set_run_font(r, font_size, WHITE, bold=True)
 
-    # Header row
-    for j, htxt in enumerate(headers):
-        cell = tbl.cell(0, j)
-        cell.vertical_anchor = MSO_ANCHOR.MIDDLE
-        cell.fill.solid()
-        cell.fill.fore_color.rgb = ICE_DARK
-        _set_cell_border(cell, top=(1.5, "0F356B"), bottom=(0.9, "0F356B"))
-        p = cell.text_frame.paragraphs[0]
-        p.alignment = PP_ALIGN.CENTER
-        r = p.add_run()
-        r.text = htxt
-        r.font.name = FONT_CN
-        r.font.size = Pt(font_size)
-        r.font.bold = True
-        r.font.color.rgb = NAVY
-
-    # Body rows
-    for i, row_vals in enumerate(rows):
-        is_last = i == len(rows) - 1
-        is_hl = highlight_row is not None and i == highlight_row
-        for j, val in enumerate(row_vals):
-            cell = tbl.cell(i + 1, j)
-            cell.vertical_anchor = MSO_ANCHOR.MIDDLE
-            cell.fill.solid()
-            cell.fill.fore_color.rgb = ICE if is_hl else WHITE
-            _set_cell_border(
-                cell,
-                bottom=(1.5, "0F356B") if is_last else (0.35, "E2E8F0"),
-            )
-            p = cell.text_frame.paragraphs[0]
-            p.alignment = PP_ALIGN.LEFT if j == 0 else PP_ALIGN.CENTER
-            r = p.add_run()
-            r.text = val
-            r.font.name = FONT_CN
-            r.font.size = Pt(font_size - 0.3)
-            r.font.bold = is_hl
-            if "1次" in val or "1 次" in val:
-                r.font.color.rgb = BRICK
-                r.font.bold = True
-            elif val in ("0", "0 次", "0次"):
-                r.font.color.rgb = FOREST
-                r.font.bold = True
-            else:
-                r.font.color.rgb = NAVY if is_hl else CHARCOAL
-    return shape
+    for i, rvals in enumerate(rows):
+        bg = BLUE_TINT if i % 2 == 1 else WHITE
+        for j, val in enumerate(rvals):
+            c = tbl.cell(i + 1, j)
+            c.vertical_anchor = MSO_ANCHOR.MIDDLE
+            c.fill.solid(); c.fill.fore_color.rgb = bg
+            p = c.text_frame.paragraphs[0]
+            p.alignment = PP_ALIGN.LEFT if j > 0 else PP_ALIGN.CENTER
+            r = p.add_run(); r.text = val
+            _set_run_font(r, font_size - 0.5, BLUE_MAIN if j == 0 else TEXT_DARK, bold=(j == 0))
 
 
-def _add_nav_header(slide, active_idx: int, slide_title: str, page_num: int) -> None:
-    """Top academic blue-white navigation bar + title + clean footer."""
-    # Deep navy top accent band
-    top_bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.333), Inches(0.42))
-    top_bar.fill.solid()
-    top_bar.fill.fore_color.rgb = NAVY
-    top_bar.line.fill.background()
-
-    # 5-section horizontal breadcrumb inside top bar
-    x_start = 0.55
-    seg_w = 2.45
-    for idx, sec_name in enumerate(NAV_SECTIONS):
-        tb = slide.shapes.add_textbox(Inches(x_start + idx * seg_w), Inches(0.06), Inches(seg_w), Inches(0.30))
-        p = tb.text_frame.paragraphs[0]
-        p.alignment = PP_ALIGN.CENTER
-        r = p.add_run()
-        r.text = sec_name
-        r.font.name = FONT_CN
-        r.font.size = Pt(10.2)
-        if idx == active_idx:
-            r.font.bold = True
-            r.font.color.rgb = WHITE
-            # Active underline bar
-            ul = slide.shapes.add_shape(
-                MSO_SHAPE.RECTANGLE,
-                Inches(x_start + idx * seg_w + 0.25), Inches(0.37), Inches(seg_w - 0.50), Inches(0.05),
-            )
-            ul.fill.solid()
-            ul.fill.fore_color.rgb = SKY
-            ul.line.fill.background()
-        else:
-            r.font.color.rgb = RGBColor(166, 192, 224)
-
-    # Slide title with left navy vertical bar
-    mark = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.55), Inches(0.62), Inches(0.08), Inches(0.40))
-    mark.fill.solid()
-    mark.fill.fore_color.rgb = NAVY
-    mark.line.fill.background()
-
-    tb_t = slide.shapes.add_textbox(Inches(0.74), Inches(0.56), Inches(11.9), Inches(0.52))
-    pt = tb_t.text_frame.paragraphs[0]
-    rt = pt.add_run()
-    rt.text = slide_title
-    rt.font.name = FONT_CN
-    rt.font.size = Pt(21)
-    rt.font.bold = True
-    rt.font.color.rgb = NAVY
-
-    # Thin horizontal rule
-    hr = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.55), Inches(1.13), Inches(12.23), Inches(0.015))
-    hr.fill.solid()
-    hr.fill.fore_color.rgb = BORDER
-    hr.line.fill.background()
-
-    # Clean footer hairline + text + page number
-    fhr = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.55), Inches(7.04), Inches(12.23), Inches(0.012))
-    fhr.fill.solid()
-    fhr.fill.fore_color.rgb = BORDER
-    fhr.line.fill.background()
-
-    tb_fl = slide.shapes.add_textbox(Inches(0.55), Inches(7.09), Inches(9.5), Inches(0.30))
-    pfl = tb_fl.text_frame.paragraphs[0]
-    rfl = pfl.add_run()
-    rfl.text = "黄冈师范学院 · 物理与电信学院  |  本科毕业设计开题答辩汇报"
-    rfl.font.name = FONT_CN
-    rfl.font.size = Pt(9.2)
-    rfl.font.color.rgb = MUTED
-
-    tb_fr = slide.shapes.add_textbox(Inches(11.4), Inches(7.09), Inches(1.38), Inches(0.30))
-    pfr = tb_fr.text_frame.paragraphs[0]
-    pfr.alignment = PP_ALIGN.RIGHT
-    rfr = pfr.add_run()
-    rfr.text = f"{page_num} / {TOTAL_SLIDES}"
-    rfr.font.name = FONT_EN
-    rfr.font.size = Pt(9.8)
-    rfr.font.bold = True
-    rfr.font.color.rgb = NAVY
-
-
-def _add_card(
-    slide,
-    left: float,
-    top: float,
-    width: float,
-    height: float,
-    title: str,
-    bullets: List[str],
-    header_fill: RGBColor = ICE_DARK,
-    body_fill: RGBColor = WHITE,
-    font_size: float = 12.2,
-    line_spacing: float = 1.24,
-):
-    # Outer container
-    outer = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(left), Inches(top), Inches(width), Inches(height))
-    outer.fill.solid()
-    outer.fill.fore_color.rgb = body_fill
-    outer.line.color.rgb = BORDER
-    outer.line.width = Pt(0.8)
-
-    # Header strip
-    hdr = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(left), Inches(top), Inches(width), Inches(0.40))
-    hdr.fill.solid()
-    hdr.fill.fore_color.rgb = header_fill
-    hdr.line.color.rgb = BORDER
-    hdr.line.width = Pt(0.6)
-
-    # Left blue indicator inside header
-    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(left), Inches(top), Inches(0.06), Inches(0.40))
-    bar.fill.solid()
-    bar.fill.fore_color.rgb = NAVY
-    bar.line.fill.background()
-
-    tb_h = slide.shapes.add_textbox(Inches(left + 0.14), Inches(top + 0.05), Inches(width - 0.22), Inches(0.32))
-    ph = tb_h.text_frame.paragraphs[0]
-    rh = ph.add_run()
-    rh.text = title
-    rh.font.name = FONT_CN
-    rh.font.size = Pt(13.2)
-    rh.font.bold = True
-    rh.font.color.rgb = NAVY
-
-    # Body bullets
-    tb_b = slide.shapes.add_textbox(Inches(left + 0.16), Inches(top + 0.48), Inches(width - 0.30), Inches(height - 0.56))
-    tf = tb_b.text_frame
-    tf.word_wrap = True
-    for i, text in enumerate(bullets):
-        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-        p.space_after = Pt(5.5)
-        p.line_spacing = line_spacing
-        r_dot = p.add_run()
-        r_dot.text = "▪  "
-        r_dot.font.name = FONT_CN
-        r_dot.font.size = Pt(font_size - 1.5)
-        r_dot.font.color.rgb = BLUE
-        r = p.add_run()
-        r.text = text
-        r.font.name = FONT_CN
-        r.font.size = Pt(font_size)
-        r.font.color.rgb = CHARCOAL
-
-
-def _add_picture_fit(slide, img_path: Path, left: float, top: float, max_w: float, max_h: float):
-    """Insert image preserving exact aspect ratio, centered inside (left, top, max_w, max_h)."""
-    from PIL import Image
+def _add_pic_fit(slide, img_path: Path, left: float, top: float, max_w: float, max_h: float):
     with Image.open(img_path) as im:
         iw, ih = im.size
-    scale = min(max_w / iw, max_h / ih)
-    w = iw * scale
-    h = ih * scale
+    sc = min(max_w / iw, max_h / ih)
+    w, h = iw * sc, ih * sc
     x = left + (max_w - w) / 2.0
     y = top + (max_h - h) / 2.0
-    return slide.shapes.add_picture(str(img_path), Inches(x), Inches(y), width=Inches(w), height=Inches(h))
+    slide.shapes.add_picture(str(img_path), Inches(x), Inches(y), width=Inches(w), height=Inches(h))
 
 
-def _add_caption(slide, left: float, top: float, width: float, text: str, align=PP_ALIGN.CENTER):
-    tb = slide.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(0.32))
-    tf = tb.text_frame
-    tf.word_wrap = True
-    p = tf.paragraphs[0]
-    p.alignment = align
-    r = p.add_run()
-    r.text = text
-    r.font.name = FONT_CN
-    r.font.size = Pt(10.0)
-    r.font.color.rgb = MUTED
-
-
-def build_academic_deck() -> Path:
-    m = _load_metrics()
-    exp1 = m["exp1"]
-    job1 = m["job1"]
-    job2 = m["job2"]
-    lfw = m["lfw"]
-    sig = m["sig"]
-    soak = m["soak"]
-
+def build_natural_student_deck() -> Path:
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
     blank = prs.slide_layouts[6]
 
     # =========================================================================
-    # SLIDE 1: Clean Blue-White Academic Cover
+    # SLIDE 1: Clean, Honest University Cover
     # =========================================================================
     s1 = prs.slides.add_slide(blank)
     _set_bg_white(s1)
 
-    # Left deep navy architectural band + thin sky stripe
-    left_band = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(0.55), Inches(7.5))
-    left_band.fill.solid(); left_band.fill.fore_color.rgb = NAVY; left_band.line.fill.background()
-    thin_band = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.55), Inches(0), Inches(0.08), Inches(7.5))
-    thin_band.fill.solid(); thin_band.fill.fore_color.rgb = SKY; thin_band.line.fill.background()
+    # Classic top blue banner + subtle bottom strip
+    top_band = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.333), Inches(0.24))
+    top_band.fill.solid(); top_band.fill.fore_color.rgb = BLUE_MAIN; top_band.line.fill.background()
+    _no_shadow(top_band)
 
-    # Subtle top-right light geometric accent block
-    top_accent = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.63), Inches(0), Inches(12.703), Inches(0.92))
-    top_accent.fill.solid(); top_accent.fill.fore_color.rgb = ICE; top_accent.line.fill.background()
+    bot_band = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(7.32), Inches(13.333), Inches(0.18))
+    bot_band.fill.solid(); bot_band.fill.fore_color.rgb = BLUE_MAIN; bot_band.line.fill.background()
+    _no_shadow(bot_band)
 
-    tb_uni = s1.shapes.add_textbox(Inches(1.15), Inches(0.24), Inches(9.0), Inches(0.45))
-    pu = tb_uni.text_frame.paragraphs[0]
-    ru1 = pu.add_run(); ru1.text = "黄冈师范学院  |  物理与电信学院"; ru1.font.name = FONT_CN; ru1.font.size = Pt(15); ru1.font.bold = True; ru1.font.color.rgb = NAVY
-    ru2 = pu.add_run(); ru2.text = "    HUANGGANG NORMAL UNIVERSITY"; ru2.font.name = FONT_EN; ru2.font.size = Pt(11); ru2.font.color.rgb = MUTED
+    tb_sch = s1.shapes.add_textbox(Inches(0.95), Inches(0.75), Inches(11.4), Inches(0.55))
+    ps = tb_sch.text_frame.paragraphs[0]; ps.alignment = PP_ALIGN.CENTER
+    rs = ps.add_run(); rs.text = "黄冈师范学院  ·  物理与电信学院  ·  本科毕业设计开题答辩"
+    _set_run_font(rs, 16, BLUE_SUB, bold=True)
 
-    tb_tag = s1.shapes.add_textbox(Inches(10.0), Inches(0.27), Inches(2.7), Inches(0.38))
-    ptg = tb_tag.text_frame.paragraphs[0]; ptg.alignment = PP_ALIGN.RIGHT
-    rtg = ptg.add_run(); rtg.text = "本科毕业设计开题答辩"; rtg.font.name = FONT_CN; rtg.font.size = Pt(12); rtg.font.bold = True; rtg.font.color.rgb = BLUE
+    tb_t1 = s1.shapes.add_textbox(Inches(0.95), Inches(1.85), Inches(11.4), Inches(1.85))
+    tf1 = tb_t1.text_frame; tf1.word_wrap = True
+    p1 = tf1.paragraphs[0]; p1.alignment = PP_ALIGN.CENTER; p1.line_spacing = 1.35
+    r1 = p1.add_run(); r1.text = "面向复杂工业场景的 PC 端多目标视觉检测\n与身份核验系统研究与实现"
+    _set_run_font(r1, 32, BLUE_MAIN, bold=True)
 
-    # Main Thesis Title
-    tb_title = s1.shapes.add_textbox(Inches(1.15), Inches(1.75), Inches(11.3), Inches(1.75))
-    tf1 = tb_title.text_frame; tf1.word_wrap = True
-    p1 = tf1.paragraphs[0]; p1.line_spacing = 1.28
-    r1 = p1.add_run()
-    r1.text = "面向复杂工业场景的 PC 端多目标视觉检测\n与身份核验系统研究与实现"
-    r1.font.name = FONT_CN; r1.font.size = Pt(31); r1.font.bold = True; r1.font.color.rgb = NAVY
+    line1 = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(4.65), Inches(3.88), Inches(4.03), Inches(0.05))
+    line1.fill.solid(); line1.fill.fore_color.rgb = BLUE_SUB; line1.line.fill.background()
+    _no_shadow(line1)
 
-    # Short navy divider under title
-    div = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(1.15), Inches(3.55), Inches(2.2), Inches(0.06))
-    div.fill.solid(); div.fill.fore_color.rgb = BLUE; div.line.fill.background()
-
-    # English subtitle
-    tb_en = s1.shapes.add_textbox(Inches(1.15), Inches(3.78), Inches(11.1), Inches(0.70))
-    tf_en = tb_en.text_frame; tf_en.word_wrap = True
-    pen = tf_en.paragraphs[0]
-    ren = pen.add_run()
-    ren.text = "Research and Implementation of a PC-Based Multi-Target Vision Detection and Identity Verification System for Industrial Scenarios"
-    ren.font.name = FONT_EN; ren.font.size = Pt(13.5); ren.font.italic = True; ren.font.color.rgb = MUTED
-
-    # Clean metadata block at bottom
-    meta_box = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(1.15), Inches(4.95), Inches(11.35), Inches(1.80))
-    meta_box.fill.solid(); meta_box.fill.fore_color.rgb = ICE; meta_box.line.color.rgb = BORDER; meta_box.line.width = Pt(0.8)
-
-    meta_lines = [
-        ("论文方向：", "嵌入式与机器视觉感知（1:N 员工人脸核验 · 道路交通信号灯 · 工业三色塔灯）"),
-        ("专　　业：", "电子信息工程 / 电子信息科学与技术          年　　级：[请填写年级班级]"),
-        ("答 辩 人：", "[请填写姓名]　　　学　　号：[请填写学号]　　　指导教师：[请填写导师姓名及职称]"),
-        ("汇报时间：", "3 ~ 5 分钟　　　当前状态：算法模型训练、核显部署与双端软件原型已初步跑通"),
+    info_lines = [
+        "专　　业：电子信息工程（或电子信息科学与技术）",
+        "汇 报 人：[请填写姓名]　　　学　　号：[请填写学号]",
+        "指导教师：[请填写导师姓名及职称]",
+        "汇报日期：2026 年",
     ]
-    tb_m = s1.shapes.add_textbox(Inches(1.42), Inches(5.12), Inches(10.9), Inches(1.50))
-    tfm = tb_m.text_frame; tfm.word_wrap = True
-    for i, (k, v) in enumerate(meta_lines):
-        pm = tfm.paragraphs[0] if i == 0 else tfm.add_paragraph()
-        pm.space_after = Pt(7)
-        rk = pm.add_run(); rk.text = k; rk.font.name = FONT_CN; rk.font.size = Pt(12.2); rk.font.bold = True; rk.font.color.rgb = NAVY
-        rv = pm.add_run(); rv.text = v; rv.font.name = FONT_CN; rv.font.size = Pt(12.2); rv.font.color.rgb = CHARCOAL
+    tb_i = s1.shapes.add_textbox(Inches(2.8), Inches(4.45), Inches(7.8), Inches(2.2))
+    tfi = tb_i.text_frame; tfi.word_wrap = True
+    for i, txt in enumerate(info_lines):
+        pi = tfi.paragraphs[0] if i == 0 else tfi.add_paragraph()
+        pi.alignment = PP_ALIGN.CENTER
+        pi.space_after = Pt(11)
+        ri = pi.add_run(); ri.text = txt
+        _set_run_font(ri, 15.5, TEXT_DARK)
 
     # =========================================================================
-    # SLIDE 2: Contents (汇报提纲)
+    # SLIDE 2: Simple 4-Item Contents (Matches Teacher Notice Directly)
     # =========================================================================
     s2 = prs.slides.add_slide(blank)
     _set_bg_white(s2)
-    _add_nav_header(s2, -1, "汇报提纲", 2)
+    _add_clean_header(s2, "汇报目录", 2)
 
-    toc_items = [
-        ("01", "研究背景与意义", "工业现场并发视觉感知需求、关键技术难点及低成本部署价值"),
-        ("02", "国内外研究现状", "目标检测、开放集人脸核验与信号灯状态机研究的现状与不足"),
-        ("03", "系统总体与算法设计", "三层解耦闭环架构、人脸 1:N 核验、双域信号灯与 OpenVINO 加速"),
-        ("04", "当前阶段性进展", "S2TLD 与 LFW 定量消融、6 场景塔灯实测、核显基准与 450 帧稳态验证"),
-        ("05", "后续工作与进度计划", "实拍数据补充验证、论文撰写审校及最终结题答辩安排"),
+    toc = [
+        ("01", "研究背景", "课题来源及工业现场视觉检测面临的实际问题"),
+        ("02", "研究意义", "低成本改造价值与现有开源方案的不足对比"),
+        ("03", "设计方案", "系统整体框架、1:N 人脸核验与双域信号灯设计思路"),
+        ("04", "当前进度与后续计划", "前期原型搭建、阶段性测试数据与下一步安排"),
     ]
-    for idx, (num, title_t, desc) in enumerate(toc_items):
-        y = 1.50 + idx * 1.04
-        # Number square
-        sq = s2.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(1.15), Inches(y), Inches(0.74), Inches(0.74))
-        sq.fill.solid(); sq.fill.fore_color.rgb = NAVY; sq.line.fill.background()
-        psq = sq.text_frame.paragraphs[0]; psq.alignment = PP_ALIGN.CENTER
-        sq.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
-        rsq = psq.add_run(); rsq.text = num; rsq.font.name = FONT_EN; rsq.font.size = Pt(18); rsq.font.bold = True; rsq.font.color.rgb = WHITE
+    for idx, (num, title_t, sub_t) in enumerate(toc):
+        y = 1.65 + idx * 1.22
+        b_num = s2.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(1.75), Inches(y), Inches(0.88), Inches(0.82))
+        b_num.adjustments[0] = 0.15
+        b_num.fill.solid(); b_num.fill.fore_color.rgb = BLUE_MAIN; b_num.line.fill.background()
+        _no_shadow(b_num)
+        b_num.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+        pn = b_num.text_frame.paragraphs[0]; pn.alignment = PP_ALIGN.CENTER
+        rn = pn.add_run(); rn.text = num
+        _set_run_font(rn, 20, WHITE, bold=True)
 
-        # Row card
-        rc = s2.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(1.89), Inches(y), Inches(10.25), Inches(0.74))
-        rc.fill.solid(); rc.fill.fore_color.rgb = ICE; rc.line.color.rgb = BORDER; rc.line.width = Pt(0.75)
-
-        tb = s2.shapes.add_textbox(Inches(2.15), Inches(y + 0.08), Inches(9.75), Inches(0.60))
+        tb = s2.shapes.add_textbox(Inches(2.90), Inches(y + 0.04), Inches(8.6), Inches(0.76))
         tf = tb.text_frame; tf.word_wrap = True
-        p0 = tf.paragraphs[0]
-        r0 = p0.add_run(); r0.text = title_t; r0.font.name = FONT_CN; r0.font.size = Pt(15); r0.font.bold = True; r0.font.color.rgb = NAVY
+        p0 = tf.paragraphs[0]; p0.space_after = Pt(3)
+        r0 = p0.add_run(); r0.text = title_t
+        _set_run_font(r0, 18, BLUE_MAIN, bold=True)
         p1 = tf.add_paragraph()
-        r1 = p1.add_run(); r1.text = desc; r1.font.name = FONT_CN; r1.font.size = Pt(11.5); r1.font.color.rgb = MUTED
+        r1 = p1.add_run(); r1.text = sub_t
+        _set_run_font(r1, 13.5, TEXT_GRAY)
 
     # =========================================================================
-    # SLIDE 3: 01 Research Background & Problem Definition
+    # SLIDE 3: 01 研究背景 (Clean Bullets + Simple Scenario Block)
     # =========================================================================
     s3 = prs.slides.add_slide(blank)
     _set_bg_white(s3)
-    _add_nav_header(s3, 0, "研究背景与工程问题界定", 3)
+    _add_clean_header(s3, "一、研究背景", 3)
 
-    # Top concise context banner
-    ctx = s3.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.55), Inches(1.32), Inches(12.23), Inches(0.76))
-    ctx.fill.solid(); ctx.fill.fore_color.rgb = ICE; ctx.line.color.rgb = BORDER; ctx.line.width = Pt(0.75)
-    tbc = s3.shapes.add_textbox(Inches(0.75), Inches(1.40), Inches(11.85), Inches(0.60))
-    tfc = tbc.text_frame; tfc.word_wrap = True
-    pc = tfc.paragraphs[0]; pc.line_spacing = 1.25
-    rc1 = pc.add_run(); rc1.text = "应用场景："; rc1.font.name = FONT_CN; rc1.font.size = Pt(12.5); rc1.font.bold = True; rc1.font.color.rgb = NAVY
-    rc2 = pc.add_run()
-    rc2.text = "制造车间关键工位与封闭厂区门岗常同时面临“人员 1:N 身份核验”与“厂区交通灯 / 机台三色塔灯监控”两类视觉任务；老旧产线机台普遍缺乏开放 PLC 接口，采用普通工控机部署非接触式视觉感知是低成本数字化改造的可行路径。"
-    rc2.font.name = FONT_CN; rc2.font.size = Pt(12.0); rc2.font.color.rgb = CHARCOAL
+    _add_bullet_list(
+        s3, 0.72, 1.38, 7.65, 5.25,
+        [
+            ("工业现场并发需求：", "车间关键工位和厂区出入口通常同时需要人员 1:N 身份核验，以及厂区交通信号灯与产线机台三色塔灯状态监测。"),
+            ("老旧设备改造困难：", "许多存量产线机台未开放 PLC 通信接口，直接做硬件电路改造停产成本高，通过摄像头做非接触式视觉识别是更务实的路径。"),
+            ("常规算法直接套用的问题：", "直接拿 YOLO 按员工姓名分类无法动态增删人员；远距交通灯像素小且夜间容易过曝发白；工业塔灯存在红黄多灯同亮、快慢闪与人工遮挡。"),
+            ("硬件算力现实约束：", "车间普通工控机和个人笔记本大多没有 NVIDIA 独立显卡，仅依靠 Intel CPU 与集成核显，原生框架难以流畅运行多任务模型。"),
+        ],
+        size_pt=14.8,
+        space_after_pt=16.0,
+    )
 
-    # 2x2 structured engineering challenges
-    _add_card(s3, 0.55, 2.28, 5.95, 2.15, "问题一：开放集 1:N 身份核验的误识与部署矛盾", [
-        "直接用目标检测器按人名分类属于闭集范式，增删员工必须重新训练模型。",
-        "现场存在侧脸偏航、运动模糊与曝光波动，缺少关键点对齐与质量筛选时误识率（FAR）显著上升。",
-        "Windows 环境下编译原生 C++ 人脸扩展常因工具链依赖受阻，不利于普通工控机快速部署。",
-    ], font_size=11.6)
+    # Simple right-side student-drawn diagram box
+    panel = s3.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(8.75), Inches(1.45), Inches(3.90), Inches(5.05))
+    panel.adjustments[0] = 0.04
+    panel.fill.solid(); panel.fill.fore_color.rgb = BLUE_TINT
+    panel.line.color.rgb = GRAY_LINE; panel.line.width = Pt(1.0)
+    _no_shadow(panel)
 
-    _add_card(s3, 6.83, 2.28, 5.95, 2.15, "问题二：远距小目标与夜间过曝信号灯的颜色失真", [
-        "1080p 监控画面中远距交通灯常小于 20×20 像素，直接下采样易造成颜色特征丢失。",
-        "夜间自动曝光易使 LED 灯芯饱和发白，仅依赖灯芯中心像素难以区分红灯与绿灯。",
-        "若沿用 YOLO 默认色相抖动（hsv_h）与空间翻转（fliplr），会破坏灯色与方向语义先验。",
-    ], font_size=11.6)
+    tb_p = s3.shapes.add_textbox(Inches(8.95), Inches(1.62), Inches(3.50), Inches(0.45))
+    pp3 = tb_p.text_frame.paragraphs[0]; pp3.alignment = PP_ALIGN.CENTER
+    rp3 = pp3.add_run(); rp3.text = "本课题三大识别对象"
+    _set_run_font(rp3, 15, BLUE_MAIN, bold=True)
 
-    _add_card(s3, 0.55, 4.64, 5.95, 2.15, "问题三：工业三色塔灯多灯并存与时序干扰", [
-        "产线机台塔灯常出现“红灯常亮 + 黄灯闪烁”等多灯同亮工况，单标签 Softmax 无法表达。",
-        "单帧分类无法区分常亮、慢闪与快闪告警等级，且 LED 的 PWM 调光易产生单帧假熄灭。",
-        "作业人员临时遮挡灯体时，若维持历史绿灯状态将违背工业故障导向安全（Fail-Safe）原则。",
-    ], font_size=11.6)
-
-    _add_card(s3, 6.83, 4.64, 5.95, 2.15, "问题四：无独立显卡普通工控机的算力与稳态约束", [
-        "工厂存量工控机与轻薄本多仅配备 Intel CPU 与集成核显，原生 PyTorch 多模型串行帧率偏低。",
-        "视频采集与模型推理若在同一线程耦合，易引发队列堆积与端到端延迟递增。",
-        "长期无人值守运行需兼顾物理内存稳定性、断流重连与本地日志磁盘配额保护。",
-    ], font_size=11.6)
+    _add_flow_box(s3, 9.08, 2.22, 3.24, 1.15, "1. 员工 1:N 人脸核验\n支持增删底库与陌生人拒识", WHITE, BLUE_SUB, TEXT_DARK, 13.0)
+    _add_flow_box(s3, 9.08, 3.60, 3.24, 1.15, "2. 道路/厂区交通信号灯\n红/黄/绿/灭与夜间防过曝", WHITE, BLUE_SUB, TEXT_DARK, 13.0)
+    _add_flow_box(s3, 9.08, 4.98, 3.24, 1.15, "3. 工业机台三色塔灯\n多灯同亮、快慢闪与遮挡保护", WHITE, BLUE_SUB, TEXT_DARK, 13.0)
 
     # =========================================================================
-    # SLIDE 4: 01 Research Significance & 02 Literature Comparison Table
+    # SLIDE 4: 02 研究意义与方案对比
     # =========================================================================
     s4 = prs.slides.add_slide(blank)
     _set_bg_white(s4)
-    _add_nav_header(s4, 1, "研究意义与国内外相关方法对比", 4)
+    _add_clean_header(s4, "二、研究意义与现有方案对比", 4)
 
-    _add_card(s4, 0.55, 1.30, 12.23, 1.58, "研究意义（理论方法与工程落地）", [
-        "方法层面：阐明异构视觉任务合练产生增强冲突的机理，验证信号灯防毒化训练规则、多标签 Sigmoid 建模与单调时间戳状态机对安全边界指标（红误判绿次数、等错率 EER）的定量影响。",
-        "工程层面：在无 NVIDIA 独立显卡的 Intel i5 集成核显平台上验证 OpenVINO 异构部署与双形态交互（桌面端 + 离线 Web 端）的工程可行性，为中小制造企业低成本产线视觉监测提供可复现方案。",
-    ], font_size=11.8, line_spacing=1.22)
-
-    tb_cap = s4.shapes.add_textbox(Inches(0.55), Inches(3.04), Inches(12.23), Inches(0.34))
-    pc4 = tb_cap.text_frame.paragraphs[0]
-    rc4 = pc4.add_run(); rc4.text = "表 1  现有常见实现方案与本文设计方案的关键技术维度对比"
-    rc4.font.name = FONT_CN; rc4.font.size = Pt(11.8); rc4.font.bold = True; rc4.font.color.rgb = NAVY
-
-    _add_three_line_table(
-        s4, 0.55, 3.42, 12.23, 3.32,
-        headers=["对比维度", "常规单模型 / 单帧开源方案", "本文解耦闭环设计方案"],
-        rows=[
-            ["多任务组织方式", "单 YOLO 合练人脸与信号灯，增强策略相互冲突", "人脸与双域信号灯双分支解耦，各自独立优化与迭代"],
-            ["1:N 员工核验", "直接裁剪提特征或闭集分类，缺少质量门控与拒识间隔", "SCRFD 5 点对齐 + 四维质量门控 + ByteTrack 多帧融合 + 双阈值/Margin"],
-            ["交通信号灯识别", "默认 hsv_h/fliplr 增强，夜间白芯易误判，单帧输出抖动", "防毒化增强（hsv_h=0, flip=0）+ MobileNetV3 + 光晕核验 + 300ms 防抖"],
-            ["工业三色塔灯", "单标签 Softmax 无法多灯同亮，数帧判闪受帧率与 PWM 影响", "Multi-Label Sigmoid（8 组合）+ 单调时间戳抗频闪 FSM + 遮挡 UNKNOWN"],
-            ["边缘部署与交付", "依赖独立 GPU 或纯 CPU 慢速推理，多为命令行演示脚本", "OpenVINO Intel 核显加速 + 编译缓存 + PySide6 桌面与离线 Web 双端共享引擎"],
+    _add_bullet_list(
+        s4, 0.72, 1.32, 11.9, 1.85,
+        [
+            ("工程实用价值：", "在不改动老旧机台硬件电路、不采购独立显卡的前提下，利用普通 Intel 核显 PC 本地完成人员核验与信号灯状态记录，降低部署门槛。"),
+            ("学术研究意义：", "围绕开放集人脸质量筛选、信号灯数据增强约束、多标签灯态识别和时序防抖状态机开展控制变量对比实验，总结可靠的参数与边界设计依据。"),
         ],
-        col_widths=[2.15, 4.95, 5.13],
-        font_size=10.6,
+        size_pt=14.2,
+        space_after_pt=10.0,
+    )
+
+    tb_t4 = s4.shapes.add_textbox(Inches(0.72), Inches(3.25), Inches(11.9), Inches(0.38))
+    p4 = tb_t4.text_frame.paragraphs[0]
+    r4 = p4.add_run(); r4.text = "现有常见开源做法与本课题设计思路对比："
+    _set_run_font(r4, 14, BLUE_MAIN, bold=True)
+
+    _add_simple_table(
+        s4, 0.72, 3.72, 11.90, 2.95,
+        headers=["对比方面", "常见开源单模型做法", "本课题拟采用方案"],
+        rows=[
+            ["模型组织", "单 YOLO 合练人脸与信号灯，增强策略互相冲突", "人脸与信号灯双分支解耦，各自独立训练维护"],
+            ["人脸核验", "直接裁剪提特征，侧脸与模糊帧容易误认陌生人", "5 点仿射对齐 + 四维质量门控 + 双阈值拒识"],
+            ["交通信号灯", "沿用默认色相抖动与翻转增强，夜间白芯易误判", "禁用色相与翻转增强 + 二阶段分类 + 外环光晕校验"],
+            ["工业塔灯", "单标签 Softmax 无法多灯同亮，数帧判闪受掉帧影响", "三通道 Sigmoid 多标签 + 单调时间戳抗频闪状态机"],
+            ["本地运行", "纯 CPU 帧率较低，缺少完整交互软件", "OpenVINO 调用 Intel 核显加速 + 桌面/Web 双端界面"],
+        ],
+        col_widths=[1.85, 5.00, 5.05],
+        font_size=12.0,
     )
 
     # =========================================================================
-    # SLIDE 5: 03 System Overall Architecture (with Tensor-Dim fig0)
+    # SLIDE 5: 03 总体设计方案 (Simple Native PowerPoint Flowchart!)
     # =========================================================================
     s5 = prs.slides.add_slide(blank)
     _set_bg_white(s5)
-    _add_nav_header(s5, 2, "系统总体设计：三层解耦闭环架构", 5)
+    _add_clean_header(s5, "三、总体设计方案", 5)
 
-    _add_picture_fit(s5, FIG_DIR / "fig0_system_architecture.png", 0.55, 1.24, 12.23, 4.65)
-    _add_caption(s5, 0.55, 5.88, 12.23, "图 1  系统三层解耦架构与各推理节点输入/输出张量维度示意")
+    # Simple, crisp student-drawn 3-stage horizontal flowchart
+    _add_flow_box(s5, 0.72, 2.25, 2.35, 2.25, "视频接入与质检\n\nUSB / MP4 / RTSP\n单槽覆盖防延迟堆积\n黑屏/失焦/冻帧检测", BLUE_TINT, BLUE_MAIN, TEXT_DARK, 13.0)
+    _add_arrow(s5, 3.18, 3.18, 0.52, 0.36, "right")
 
-    # Three concise bottom architectural callouts
-    notes5 = [
-        ("接入与容错层", "单槽丢旧保新缓冲 + 指数退避重连 + 4 项图像健康监测"),
-        ("OpenVINO 异构层", "全部 6 个模型统一编译至 Intel UHD 核显并启用 CACHE_DIR 落盘"),
-        ("双端共享引擎", "PySide6 工业桌面端与零 CDN FastAPI Web 端共用同一 VisionSystem"),
-    ]
-    for i, (nt, nd) in enumerate(notes5):
-        x = 0.55 + i * 4.18
-        box = s5.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(6.22), Inches(3.87), Inches(0.68))
-        box.fill.solid(); box.fill.fore_color.rgb = ICE; box.line.color.rgb = BORDER; box.line.width = Pt(0.75)
-        tb = s5.shapes.add_textbox(Inches(x + 0.12), Inches(6.27), Inches(3.65), Inches(0.58))
-        tf = tb.text_frame; tf.word_wrap = True
-        p = tf.paragraphs[0]; p.line_spacing = 1.18
-        r1 = p.add_run(); r1.text = f"{nt}："; r1.font.name = FONT_CN; r1.font.size = Pt(10.5); r1.font.bold = True; r1.font.color.rgb = NAVY
-        r2 = p.add_run(); r2.text = nd; r2.font.name = FONT_CN; r2.font.size = Pt(10.2); r2.font.color.rgb = CHARCOAL
+    # Middle dual-branch boxes
+    _add_flow_box(s5, 3.82, 1.50, 4.35, 1.75, "分支 A：1:N 员工人脸核验\nSCRFD-10G (检测+5关键点) → 四维质量门控\n→ Umeyama 对齐 → ArcFace-R50 (512维)\n→ ByteTrack 多帧融合 + SQLite 底库检索", WHITE, BLUE_MAIN, TEXT_DARK, 12.2)
+    _add_flow_box(s5, 3.82, 3.55, 4.35, 1.75, "分支 B：双域信号灯感知\n交通灯：YOLO11s + MobileNetV3 + 光晕与防抖\n工业塔灯：YOLO11n + 3通道 Sigmoid 多标签\n→ 单调时间戳抗频闪状态机 + 遮挡 UNKNOWN", WHITE, BLUE_MAIN, TEXT_DARK, 12.2)
+
+    _add_arrow(s5, 8.28, 3.18, 0.52, 0.36, "right")
+
+    # Right UI & Storage box
+    _add_flow_box(s5, 8.92, 1.85, 3.70, 3.10, "OpenVINO 核显加速\n与本地双端软件\n\nIntel UHD 核显 + 缓存加速\nPySide6 工业桌面端\nFastAPI 离线 Web 端\nSQLite 事件日志与图表导出", BLUE_TINT, BLUE_MAIN, TEXT_DARK, 12.8)
+
+    # Concise bottom tech stack line
+    tb_b5 = s5.shapes.add_textbox(Inches(0.72), Inches(5.65), Inches(11.9), Inches(1.10))
+    tf5 = tb_b5.text_frame; tf5.word_wrap = True
+    p5a = tf5.paragraphs[0]; p5a.space_after = Pt(6)
+    r5a1 = p5a.add_run(); r5a1.text = "开发环境与硬件平台："; _set_run_font(r5a1, 13.5, BLUE_MAIN, bold=True)
+    r5a2 = p5a.add_run(); r5a2.text = "云端使用 Google Colab T4 GPU 完成训练，本地部署于个人笔记本（Intel i5-1340P + 16 GB 内存 + Intel UHD 核显，无独立显卡）。"; _set_run_font(r5a2, 13.5, TEXT_DARK)
+    p5b = tf5.add_paragraph()
+    r5b1 = p5b.add_run(); r5b1.text = "软件架构特点："; _set_run_font(r5b1, 13.5, BLUE_MAIN, bold=True)
+    r5b2 = p5b.add_run(); r5b2.text = "桌面端与 Web 端共享同一底层核心引擎（vision_core），避免重复开发，且 Web 端不依赖外网资源，便于现场离线演示。"; _set_run_font(r5b2, 13.5, TEXT_DARK)
 
     # =========================================================================
-    # SLIDE 6: 03 Core Algorithm Design (Dual Branches)
+    # SLIDE 6: 03 核心模块设计思路 (Clean 2-Column Split, No Heavy Boxes)
     # =========================================================================
     s6 = prs.slides.add_slide(blank)
     _set_bg_white(s6)
-    _add_nav_header(s6, 2, "核心算法设计：1:N 人脸核验与双域信号灯闭环", 6)
+    _add_clean_header(s6, "三、核心算法模块设计思路", 6)
 
-    _add_card(s6, 0.55, 1.32, 5.95, 5.52, "分支 A：免编译 1:N 员工人脸核验流水线", [
-        "检测与对齐：直接通过 OpenVINO 加载 SCRFD-10G（640×640）输出人脸框与 5 个面部关键点，采用 Umeyama 最小二乘相似变换对齐至 112×112 标准模板。",
-        "四维质量门控：前置拦截小脸（<55 px 或瞳距 <20 px）、尺度归一化拉普拉斯模糊（Var<50）、大偏航侧脸（鼻眼距比超出 [0.32, 3.10]）及过暗/过曝帧（均值超出 [35, 235]）。",
-        "轨迹级多帧融合：结合 ByteTrack 隔帧检测（stride=2）与卡尔曼预测降低约 50% 检测开销；对同一轨迹最近 5 帧高质量特征执行质量加权融合，确认身份后每 15 帧复检。",
-        "开放集双阈值拒识：采用 ArcFace-R50 提取 512 维 L2 特征，要求 Top-1 余弦相似度 ≥ 0.45 且 Top-1 与 Top-2 间隔 Margin ≥ 0.05 方判定为 KNOWN，低于 0.30 判为陌生人；入库时以 0.62 阈值防重检。",
-    ], font_size=12.4, line_spacing=1.34)
+    # Left column header strip
+    lh = s6.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.72), Inches(1.32), Inches(5.65), Inches(0.46))
+    lh.fill.solid(); lh.fill.fore_color.rgb = BLUE_TINT; lh.line.color.rgb = BLUE_SUB; lh.line.width = Pt(0.8)
+    _no_shadow(lh)
+    plh = lh.text_frame.paragraphs[0]; plh.alignment = PP_ALIGN.CENTER; lh.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+    rlh = plh.add_run(); rlh.text = "1. 1:N 员工人脸核验模块"; _set_run_font(rlh, 15, BLUE_MAIN, bold=True)
 
-    _add_card(s6, 6.83, 1.32, 5.95, 5.52, "分支 B：双域信号灯检测与时间戳状态机", [
-        "防毒化训练规则：道路交通灯微调严格禁用色相抖动（hsv_h=0.0）与空间翻转（fliplr=0.0, flipud=0.0），末 10 轮关闭 Mosaic 增强，防止红黄串类与方向箭头反转。",
-        "两阶段细分类与光晕核验：YOLO11s 粗定位后外扩裁剪至 128×64 送入 MobileNetV3 细分类；夜间灯芯饱和发白时提取灯珠外环散射光晕色度并结合竖排位置先验交叉校验，经 300 ms 迟滞防抖输出。",
-        "工业塔灯多标签分类：将 MobileNetV3 输出头改造为 3 通道独立 Sigmoid（BCEWithLogitsLoss），原生覆盖全部 8 种亮灭组合（含红常亮+黄闪烁），并与光学置信度双确认融合。",
-        "抗 PWM 频闪时间戳 FSM：基于 time.perf_counter() 维护 2.4 s 滑动时间窗，自动吸收 <110 ms 瞬态毛刺，依据上升沿周期与 1.8 Hz 阈值区分慢闪/快闪；遮挡超 1.0 s 强制输出 Fail-Safe UNKNOWN。",
-    ], font_size=12.4, line_spacing=1.34)
+    _add_bullet_list(
+        s6, 0.72, 1.98, 5.65, 4.75,
+        [
+            ("检测与 5 点对齐：", "直接通过 OpenVINO 运行 SCRFD-10G 获取 5 个关键点，做 Umeyama 仿射变换对齐至 112×112 模板。"),
+            ("四维质量过滤：", "在特征提取前拦截小脸（<55 px）、运动模糊、偏航侧脸及过暗过曝帧，减少误识风险。"),
+            ("多帧融合与拒识：", "配合 ByteTrack 隔帧跟踪对最近 5 帧做质量加权融合，通过高阈值（0.45）与次高间隔（0.05）拦截陌生人。"),
+            ("员工库管理：", "支持通过界面拍照或导入图片实时增删员工，并做入库防重检（0.62 阈值）。"),
+        ],
+        size_pt=13.5,
+        space_after_pt=13.0,
+    )
+
+    # Right column header strip
+    rh = s6.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(6.95), Inches(1.32), Inches(5.73), Inches(0.46))
+    rh.fill.solid(); rh.fill.fore_color.rgb = BLUE_TINT; rh.line.color.rgb = BLUE_SUB; rh.line.width = Pt(0.8)
+    _no_shadow(rh)
+    prh = rh.text_frame.paragraphs[0]; prh.alignment = PP_ALIGN.CENTER; rh.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+    rrh = prh.add_run(); rrh.text = "2. 交通信号灯与工业三色塔灯模块"; _set_run_font(rrh, 15, BLUE_MAIN, bold=True)
+
+    _add_bullet_list(
+        s6, 6.95, 1.98, 5.73, 4.75,
+        [
+            ("训练增强约束：", "微调交通灯检测器时关闭色相偏移（hsv_h=0）和翻转（flip=0），防止红黄串类与方向反转。"),
+            ("夜间过曝核验：", "一阶段定位后接 MobileNetV3 细分类，夜间灯芯发白时结合灯珠外环光晕色度交叉核验，并做 300 ms 防抖。"),
+            ("塔灯多标签分类：", "将分类头改为红、黄、绿三通道独立 Sigmoid，支持全部 8 种亮灭组合（含红常亮+黄闪烁）。"),
+            ("时间戳抗频闪：", "按单调时钟构建 2.4 s 滑动窗，滤除 <110 ms 的 PWM 瞬灭毛刺，遮挡超 1 s 输出 UNKNOWN 保护。"),
+        ],
+        size_pt=13.5,
+        space_after_pt=13.0,
+    )
 
     # =========================================================================
-    # SLIDE 7: 04 Current Progress I — S2TLD & Stack Light Experiments
+    # SLIDE 7: 04 当前进度与阶段性测试 (Humble Opening-Defense Framing + 2 Clear Charts)
     # =========================================================================
     s7 = prs.slides.add_slide(blank)
     _set_bg_white(s7)
-    _add_nav_header(s7, 3, "当前进展（一）：信号灯跨代对比、防毒化消融与塔灯实测", 7)
+    _add_clean_header(s7, "四、当前进度与阶段性测试结果", 7)
 
-    _add_picture_fit(s7, FIG_DIR / "fig8_s2tld_5model_ablation_bar.png", 0.50, 1.32, 6.55, 4.55)
-    _add_caption(s7, 0.50, 5.90, 6.55, "图 2  S2TLD 1080p 独立测试集（seed=42）五组模型与增强消融结果")
+    tb_p7 = s7.shapes.add_textbox(Inches(0.72), Inches(1.18), Inches(11.9), Inches(0.45))
+    p7 = tb_p7.text_frame.paragraphs[0]
+    r7 = p7.add_run()
+    r7.text = "目前已完成系统基础框架搭建、公开数据集（S2TLD / LFW）初步模型训练与本机 Intel 核显部署联调："
+    _set_run_font(r7, 13.8, TEXT_DARK, bold=True)
 
-    # Right top: concise 3-line table of S2TLD results
-    j2_map = {x["experiment"]: x for x in job2} if isinstance(job2, list) else {}
-    tbl7_rows = [
-        ["YOLO11s（默认增强）", "9.46M", f"{j2_map.get('exp2_yolo11s_default_aug',{}).get('mAP50',0.9279)*100:.2f}%", f"{j2_map.get('exp2_yolo11s_default_aug',{}).get('per_class_ap50',{}).get('green',0.8441)*100:.2f}%", "1 次"],
-        ["YOLO11s（防毒化）", "9.46M", f"{exp1.get('mAP50',0.9357)*100:.2f}%", f"{exp1.get('per_class_ap50',{}).get('green',0.8714)*100:.2f}%", "0 次"],
-        ["YOLO11n（防毒化）", "2.62M", f"{j2_map.get('exp3_yolo11n_industrial',{}).get('mAP50',0.9435)*100:.2f}%", f"{j2_map.get('exp3_yolo11n_industrial',{}).get('per_class_ap50',{}).get('green',0.8912)*100:.2f}%", "0 次"],
-        ["YOLOv8s（防毒化）", "11.17M", f"{j2_map.get('exp4_yolov8s_industrial',{}).get('mAP50',0.9497)*100:.2f}%", f"{j2_map.get('exp4_yolov8s_industrial',{}).get('per_class_ap50',{}).get('green',0.9038)*100:.2f}%", "0 次"],
-        ["YOLO26s（NMS-Free）", "10.01M", f"{j2_map.get('exp5_yolo26s_industrial',{}).get('mAP50',0.9390)*100:.2f}%", f"{j2_map.get('exp5_yolo26s_industrial',{}).get('per_class_ap50',{}).get('green',0.9113)*100:.2f}%", "0 次"],
-    ]
-    tb_t7 = s7.shapes.add_textbox(Inches(7.20), Inches(1.28), Inches(5.60), Inches(0.32))
-    pt7 = tb_t7.text_frame.paragraphs[0]
-    rt7 = pt7.add_run(); rt7.text = "表 2  S2TLD 1080p 测试集核心指标汇总"
-    rt7.font.name = FONT_CN; rt7.font.size = Pt(11.2); rt7.font.bold = True; rt7.font.color.rgb = NAVY
+    _add_pic_fit(s7, FIG_DIR / "fig8_s2tld_5model_ablation_bar.png", 0.55, 1.72, 6.05, 3.65)
+    tb_c1 = s7.shapes.add_textbox(Inches(0.55), Inches(5.38), Inches(6.05), Inches(0.32))
+    pc1 = tb_c1.text_frame.paragraphs[0]; pc1.alignment = PP_ALIGN.CENTER
+    rc1 = pc1.add_run(); rc1.text = "图 1  S2TLD 1080p 交通灯模型对比与增强消融初测"; _set_run_font(rc1, 10.8, TEXT_GRAY)
 
-    _add_three_line_table(
-        s7, 7.20, 1.62, 5.58, 2.38,
-        headers=["模型配置", "参数量", "mAP@0.5", "绿灯 AP50", "红误判绿"],
-        rows=tbl7_rows,
-        col_widths=[1.88, 0.85, 0.95, 0.98, 0.92],
-        font_size=9.8,
-        highlight_row=1,
+    _add_pic_fit(s7, FIG_DIR / "fig4_face_ablation_roc_comparison.png", 6.72, 1.72, 6.05, 3.65)
+    tb_c2 = s7.shapes.add_textbox(Inches(6.72), Inches(5.38), Inches(6.05), Inches(0.32))
+    pc2 = tb_c2.text_frame.paragraphs[0]; pc2.alignment = PP_ALIGN.CENTER
+    rc2 = pc2.add_run(); rc2.text = "图 2  LFW 开放集 1:N 人脸对齐与质量门控对比"; _set_run_font(rc2, 10.8, TEXT_GRAY)
+
+    # Clean bottom bullet takeaway
+    _add_bullet_list(
+        s7, 0.72, 5.78, 11.9, 1.15,
+        [
+            ("算法初测：", "关闭色相/翻转增强后 S2TLD 测试集 mAP@0.5 达 93.57%～94.97% 且红误判绿为 0 次；LFW 开放集引入对齐和质量门控后 EER 由 2.333% 降至 0.394%。"),
+            ("本机部署：", "在无独显 i5 核显笔记本上通过 OpenVINO 调度，初步联调帧率约 21 FPS（延迟约 36 ms），PySide6 桌面端和本地 Web 端原型均已跑通。"),
+        ],
+        size_pt=12.2,
+        space_after_pt=5.0,
     )
 
-    tl_acc = job1.get("traffic_cls_mobilenetv3", {}).get("test_accuracy_percent", 98.90)
-    st_m50 = job1.get("stack_light_yolo11n", {}).get("mAP50", 0.9802) * 100
-    st_em = job1.get("stack_multilabel_mobilenetv3", {}).get("all_8_combos_exact_match_percent", 100.0)
-    fsm_acc = sig.get("overall_accuracy", 1.0) * 100
-    fsm_n = sig.get("total_eval_frames", 348)
-
-    _add_card(s7, 7.20, 4.18, 5.58, 2.66, "二阶段细分类与工业塔灯实测结论", [
-        f"默认色相与翻转增强使绿灯 AP50 降至 84.41% 并引发 1 例红误判绿；禁用后 4 组模型红误判绿均为 0 次。",
-        f"交通灯二阶段 MobileNetV3 在 365 张测试裁剪图上达 {tl_acc:.2f}% 准确率（红 177/177、绿 131/131）。",
-        f"工业三色塔灯 YOLO11n 定位 mAP@0.5 达 {st_m50:.2f}%，8 组合多标签匹配率 {st_em:.1f}%，6 场景闭环 FSM 稳态评测 {fsm_n}/{fsm_n}（{fsm_acc:.1f}%）。",
-    ], font_size=10.8, line_spacing=1.22)
-
     # =========================================================================
-    # SLIDE 8: 04 Current Progress II — LFW Ablation & Qualitative Cases
+    # SLIDE 8: 04 后续工作计划与致谢
     # =========================================================================
     s8 = prs.slides.add_slide(blank)
     _set_bg_white(s8)
-    _add_nav_header(s8, 3, "当前进展（二）：LFW 开放集 1:N 消融与系统定性验证", 8)
+    _add_clean_header(s8, "四、后续工作计划", 8)
 
-    _add_picture_fit(s8, FIG_DIR / "fig4_face_ablation_roc_comparison.png", 0.50, 1.32, 6.05, 4.15)
-    _add_caption(s8, 0.50, 5.48, 6.05, "图 3  LFW 真实开放集（150 注册员工 vs 300 陌生人）三阶消融对比")
-
-    _add_picture_fit(s8, FIG_DIR / "fig9_qualitative_and_failure_cases.png", 6.72, 1.32, 6.08, 4.15)
-    _add_caption(s8, 6.72, 5.48, 6.08, "图 4  实机多目标协同检测、多灯同亮、遮挡兜底及质量门控拦截样本")
-
-    t1 = lfw.get("ablation", {}).get("tier1_direct_resize", {})
-    t2 = lfw.get("ablation", {}).get("tier2_5pt_umeyama_align", {})
-    t3 = lfw.get("ablation", {}).get("tier3_align_plus_quality_gate", {})
-    summary8 = s8.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.55), Inches(5.88), Inches(12.23), Inches(0.98))
-    summary8.fill.solid(); summary8.fill.fore_color.rgb = ICE; summary8.line.color.rgb = BORDER; summary8.line.width = Pt(0.75)
-    tbs8 = s8.shapes.add_textbox(Inches(0.75), Inches(5.96), Inches(11.85), Inches(0.84))
-    tfs8 = tbs8.text_frame; tfs8.word_wrap = True
-    p8a = tfs8.paragraphs[0]; p8a.space_after = Pt(4)
-    r8a = p8a.add_run()
-    r8a.text = (
-        f"▪ 消融定量分析：引入 5 点 Umeyama 仿射对齐后，TAR@FAR=0.1% 由 {t1.get('tar_at_far_1e3_percent',93.08):.2f}% 提升至 "
-        f"{t2.get('tar_at_far_1e3_percent',99.55):.2f}%；叠加四维质量门控过滤低质/侧脸样本后，EER 由 {t1.get('eer_percent',2.333):.3f}% 降至 {t3.get('eer_percent',0.394):.3f}%（降幅 83.1%），FAR=0.1% 标定阈值为 {t3.get('calibrated_tau_high_far_1e3',0.4171):.4f}。"
-    )
-    r8a.font.name = FONT_CN; r8a.font.size = Pt(10.8); r8a.font.color.rgb = CHARCOAL
-    p8b = tfs8.add_paragraph()
-    r8b = p8b.add_run()
-    r8b.text = "▪ 定性与边界核验：实机画面验证了多目标同步标注、红常亮+黄慢闪多灯并发识别以及塔灯遮挡 1.0 s 后的 Fail-Safe UNKNOWN 保护；图 4(d2) 展示了模糊样本被门控前置拦截的效果。"
-    r8b.font.name = FONT_CN; r8b.font.size = Pt(10.8); r8b.font.color.rgb = CHARCOAL
-
-    # =========================================================================
-    # SLIDE 9: 04 Current Progress III — OpenVINO iGPU Benchmark & 450-Frame Soak
-    # =========================================================================
-    s9 = prs.slides.add_slide(blank)
-    _set_bg_white(s9)
-    _add_nav_header(s9, 3, "当前进展（三）：Intel 核显异构加速与 450 帧稳定性实测", 9)
-
-    _add_picture_fit(s9, FIG_DIR / "fig1_hardware_openvino_benchmark.png", 0.50, 1.32, 6.05, 4.10)
-    _add_caption(s9, 0.50, 5.44, 6.05, "图 5  本机 Intel i5-1340P + UHD 核显六模型推理 P50 延迟对比")
-
-    _add_picture_fit(s9, FIG_DIR / "fig7_system_stability_soak_test.png", 6.72, 1.32, 6.08, 4.10)
-    _add_caption(s9, 6.72, 5.44, 6.08, "图 6  6 模型协同 450 帧连续稳定性测试（端到端延迟与 RSS 内存曲线）")
-
-    box9 = s9.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.55), Inches(5.84), Inches(12.23), Inches(1.04))
-    box9.fill.solid(); box9.fill.fore_color.rgb = ICE; box9.line.color.rgb = BORDER; box9.line.width = Pt(0.75)
-    tb9 = s9.shapes.add_textbox(Inches(0.75), Inches(5.91), Inches(11.85), Inches(0.90))
-    tf9 = tb9.text_frame; tf9.word_wrap = True
-    p9a = tf9.paragraphs[0]; p9a.space_after = Pt(4)
-    r9a = p9a.add_run()
-    r9a.text = (
-        f"▪ 核显加速与稳态表现：OpenVINO GPU 较 CPU 实现 2.7×~11.1× 提速（ArcFace-R50 144.5→13.0 ms，YOLO26s 88.9→28.4 ms）；"
-        f"6 模型全开 450 帧实测 P50 延迟 {soak.get('latency_p50_ms',35.81):.1f} ms（均速 {soak.get('avg_fps',21.35):.1f} FPS），"
-        f"RSS 内存由 {soak.get('rss_start_mb',1293.7):.1f} MB 变化至 {soak.get('rss_end_mb',1296.0):.1f} MB（漂移 {soak.get('rss_drift_percent',0.18):+.2f}%），无内存泄漏。"
-    )
-    r9a.font.name = FONT_CN; r9a.font.size = Pt(10.8); r9a.font.color.rgb = CHARCOAL
-    p9b = tf9.add_paragraph()
-    r9b = p9b.add_run()
-    r9b.text = "▪ 双端软件与自动化验证：共享核心引擎的 PySide6 工业桌面端（0.87 s 异步启窗）与零外网依赖 FastAPI Web 控制台（0.59 s 就绪）均已完成联调，13 项 pytest 回归测试全部通过。"
-    r9b.font.name = FONT_CN; r9b.font.size = Pt(10.8); r9b.font.color.rgb = CHARCOAL
-
-    # =========================================================================
-    # SLIDE 10: 05 Limitations, Work Plan & Acknowledgements
-    # =========================================================================
-    s10 = prs.slides.add_slide(blank)
-    _set_bg_white(s10)
-    _add_nav_header(s10, 4, "现有局限、后续工作计划与致谢", 10)
-
-    tb_p10 = s10.shapes.add_textbox(Inches(0.55), Inches(1.26), Inches(12.23), Inches(0.32))
-    pp10 = tb_p10.text_frame.paragraphs[0]
-    rp10 = pp10.add_run(); rp10.text = "表 3  下一阶段研究与论文收尾工作进度安排"
-    rp10.font.name = FONT_CN; rp10.font.size = Pt(11.5); rp10.font.bold = True; rp10.font.color.rgb = NAVY
-
-    _add_three_line_table(
-        s10, 0.55, 1.62, 12.23, 2.52,
-        headers=["阶段", "时间安排", "核心工作内容", "阶段交付成果"],
+    _add_simple_table(
+        s8, 0.72, 1.38, 11.90, 2.85,
+        headers=["时间阶段", "计划完成的主要工作", "阶段目标"],
         rows=[
-            ["阶段一", "已完成（开题前）", "三层架构搭建、S2TLD/LFW/塔灯模型训练、OpenVINO 部署与双端原型联调", "6 个部署模型、双端软件、初版评测数据"],
-            ["阶段二", "第 1 ~ 3 周", "采集实体三色报警灯与不同光照环境实拍样本，完成域自适应微调与边界测试", "实拍泛化评测报告与混淆矩阵补充"],
-            ["阶段三", "第 4 ~ 6 周", "完善双端异常日志与 NNCF INT8 量化探索，对照学校规范完成毕业论文正文定稿", "毕业论文定稿、查重报告与规范图表"],
-            ["阶段四", "第 7 ~ 8 周", "完成结题答辩系统现场演示预演、演示录像备份及开源代码仓库归档", "终版论文、源码文档与结题答辩汇报"],
+            ["已完成（前期）", "文献查阅、三层系统框架设计、公开数据集初步训练与核显原型联调", "确定技术路线与可行性"],
+            ["第 1 ～ 3 周", "补充实体三色报警灯在不同光照和遮挡下的实拍测试样本，开展微调验证", "缩小合成数据与实拍场景差异"],
+            ["第 4 ～ 6 周", "完善系统界面交互与日志异常处理，按学校格式规范撰写毕业论文初稿并修改", "完成论文初稿与实验章节"],
+            ["第 7 ～ 8 周", "论文查重、终稿排版定稿，准备结题答辩现场演示与备份视频", "顺利完成毕业设计结题答辩"],
         ],
-        col_widths=[1.15, 2.00, 5.78, 3.30],
-        font_size=10.4,
-        highlight_row=0,
+        col_widths=[2.10, 6.70, 3.10],
+        font_size=12.5,
     )
 
-    _add_card(s10, 0.55, 4.38, 7.15, 2.42, "当前存在的局限与改进方向", [
-        "工业塔灯域迁移：当前多标签模型基于真实背景域随机化数据冷启动，对不同厂商哑光灯罩、油污与强逆光的真实车间样本仍需实拍补充微调。",
-        "防伪活体边界：单目 RGB 软活体在高清电子屏翻拍下存在物理上限，后续高安全门禁需结合近红外（NIR）双目模组扩展。",
-        "多路并发扩展：当前实测针对单路 720p 视频流，后续将评估 OpenVINO INT8 量化以支持工控机 2~4 路相机并发。",
-    ], font_size=10.8, line_spacing=1.22)
+    # Simple honest limitations note
+    tb_l8 = s8.shapes.add_textbox(Inches(0.72), Inches(4.52), Inches(11.9), Inches(0.85))
+    tfl8 = tb_l8.text_frame; tfl8.word_wrap = True
+    pl8 = tfl8.paragraphs[0]; pl8.line_spacing = 1.3
+    rl8a = pl8.add_run(); rl8a.text = "后续重点难点："; _set_run_font(rl8a, 13.5, BLUE_MAIN, bold=True)
+    rl8b = pl8.add_run(); rl8b.text = "工业三色塔灯当前主要用域随机化数据完成冷启动，下一阶段重点通过实拍数据提升泛化能力；同时进一步评估复杂逆光和反光场景下的误报控制。"; _set_run_font(rl8b, 13.2, TEXT_DARK)
 
-    # Clean Academic Acknowledgements Card (Bottom Right)
-    ack = s10.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(7.95), Inches(4.38), Inches(4.83), Inches(2.42))
-    ack.fill.solid(); ack.fill.fore_color.rgb = NAVY; ack.line.fill.background()
+    # Simple sincere closing banner
+    ack_bar = s8.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(2.50), Inches(5.65), Inches(8.33), Inches(1.00))
+    ack_bar.adjustments[0] = 0.15
+    ack_bar.fill.solid(); ack_bar.fill.fore_color.rgb = BLUE_TINT
+    ack_bar.line.color.rgb = BLUE_SUB; ack_bar.line.width = Pt(1.0)
+    _no_shadow(ack_bar)
+    ack_bar.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+    pa = ack_bar.text_frame.paragraphs[0]; pa.alignment = PP_ALIGN.CENTER
+    ra = pa.add_run(); ra.text = "汇报完毕，感谢各位老师的聆听，恳请批评指正。"
+    _set_run_font(ra, 18.5, BLUE_MAIN, bold=True)
 
-    tb_a = s10.shapes.add_textbox(Inches(8.25), Inches(4.75), Inches(4.25), Inches(1.70))
-    tfa = tb_a.text_frame; tfa.word_wrap = True
-    pa1 = tfa.paragraphs[0]; pa1.alignment = PP_ALIGN.CENTER; pa1.space_after = Pt(12)
-    ra1 = pa1.add_run(); ra1.text = "汇报完毕，感谢聆听"; ra1.font.name = FONT_CN; ra1.font.size = Pt(21); ra1.font.bold = True; ra1.font.color.rgb = WHITE
-
-    pa2 = tfa.add_paragraph(); pa2.alignment = PP_ALIGN.CENTER; pa2.space_after = Pt(14)
-    ra2 = pa2.add_run(); ra2.text = "恳请各位评委老师提出宝贵意见"; ra2.font.name = FONT_CN; ra2.font.size = Pt(13); ra2.font.color.rgb = RGBColor(200, 220, 245)
-
-    pa3 = tfa.add_paragraph(); pa3.alignment = PP_ALIGN.CENTER
-    ra3 = pa3.add_run(); ra3.text = "黄冈师范学院 · 物理与电信学院"; ra3.font.name = FONT_CN; ra3.font.size = Pt(10.5); ra3.font.color.rgb = SKY
-
-    out_main = OUT_DIR / "开题答辩PPT_学术蓝白风_终版.pptx"
-    prs.save(str(out_main))
-    # Also best-effort sync old filename if not locked by user's WPS/PowerPoint
-    try:
-        prs.save(str(OUT_DIR / "开题答辩PPT_工业级视觉检测系统_终版.pptx"))
-    except PermissionError:
-        pass
-    print(f"[OK] Saved blue-white academic PPT -> {out_main} ({len(prs.slides)} slides)")
-    return out_main
+    out_path = OUT_DIR / "开题答辩PPT_自然蓝白风_推荐.pptx"
+    prs.save(str(out_path))
+    print(f"[OK] Saved natural human-style blue-white PPT -> {out_path} ({len(prs.slides)} slides)")
+    return out_path
 
 
 if __name__ == "__main__":
-    build_academic_deck()
+    build_natural_student_deck()

@@ -1,23 +1,19 @@
 """
-Strict Huanggang Normal University (HGNU) & GB/T 7713.1-2006 Graduation Thesis Generator.
-Builds BOTH:
+Publication-Grade Huanggang Normal University (HGNU) & GB/T 7713.1-2006 Graduation Thesis Generator.
+Builds:
   - D:\YOLO_Vision_Thesis\09_thesis_deliverables\毕业论文_标准学术排版_终版.docx
   - D:\YOLO_Vision_Thesis\09_thesis_deliverables\毕业论文_标准学术排版_终版.md
 
-Formatting Compliance Checklist (HGNU Electronics & Information Engineering + GB/T 7713.1-2006):
-  1. A4 portrait; margins: Top 30mm, Bottom 25mm, Left 30mm (binding), Right 25mm; Header 18mm, Footer 16mm.
-  2. Strict 3-Section Pagination:
-     - Section 1 (Cover + Originality Declaration & Authorization): NO header, NO footer, NO page numbers.
-     - Section 2 (CN Abstract, EN Abstract, Auto-Updating Word TOC Field, Nomenclature):
-       Centered header "黄冈师范学院本科毕业论文（设计）" (小五号宋体 + 0.75pt rule) + Uppercase Roman page numbers (I, II, III...).
-     - Section 3 (Chapters 1-6 + GB/T 7714-2015 References + Acknowledgements + Appendix A):
-       Dynamic running chapter header via Word STYLEREF 1 field + Arabic page numbers starting from 1.
-  3. Built-in Word Heading 1/2/3 & Normal styles (SimHei / SimSun + Times New Roman, fixed 20pt line spacing,
-     justified alignment, 2-char 24pt first-line indent, chapter page breaks, keep_with_next on headings & captions).
-  4. True superscript inline citations ([1]-[17]), true Word sub/superscript math rendering in equations & prose,
-     fixed-width 3-column hidden-border equation tables, strict academic three-line tables (三线表 with fixed
-     column widths, tblHeader repeat, cantSplit, anti-orphan header keep_with_next), and full-height 300-DPI figures.
-  5. Built-in automated De-AI, Citation Order, Cross-Reference, and Chinese Character Count Auditor.
+Key Typography & XML Engineering Guarantees (Verified in BOTH Microsoft Word & WPS Office):
+  1. Purges ALL OOXML *Theme attributes (asciiTheme/hAnsiTheme/eastAsiaTheme/cstheme/themeColor) from
+     docDefaults, Normal, Heading 1-3, Heading1-3Char, TOC 1-3, Header, Footer -> ZERO Calibri/DengXian leaks!
+  2. Eliminates ugly Windows GDI synthetic faux-bold on SimHei/SimSun:
+     Display headings/captions use crisp SimHei Regular (bold=False) for Chinese runs paired with genuine
+     TrueType Times New Roman Bold (bold=True) for numbers & English runs -> razor-sharp CNKI journal quality!
+  3. Native Microsoft Word Office Math (<m:oMath>) equations for all 9 numbered equations (3-1)..(5-1).
+  4. Strict 3-section pagination: Cover+Declaration unnumbered -> Frontmatter Roman I..VI -> Body Arabic 1..N
+     with dynamic STYLEREF 1 running chapter header + live-populated Word TOC.
+  5. Strict three-line tables (三线表 with fixed widths, anti-orphan headers, tblHeader repeat) + 10 300-DPI figures.
 """
 
 from __future__ import annotations
@@ -39,14 +35,14 @@ THIS_DIR = Path(__file__).resolve().parent
 if str(THIS_DIR) not in sys.path:
     sys.path.insert(0, str(THIS_DIR))
 
+from omml_equations import build_omml_equation
 from thesis_content_data import build_thesis_structure
 
 OUT_DIR = THIS_DIR
 BLACK = RGBColor(0, 0, 0)
 RULE_HEX = "000000"
-PRINTABLE_WIDTH_CM = 15.5  # 21.0 - 3.0 - 2.5 cm
+PRINTABLE_WIDTH_CM = 15.5  # A4 21.0 - 3.0 (left binding) - 2.5 (right)
 
-# Code identifiers containing underscores that must remain literal (never turned into math subscripts)
 CODE_IDENT_KEEP = {
     "hsv_h", "hsv_s", "hsv_v", "buffalo_l", "det_10g", "w600k_r50", "track_id",
     "detect_every_n_frames", "min_face_px", "min_eye_dist", "min_blur_var",
@@ -57,12 +53,80 @@ CODE_IDENT_KEEP = {
     "CAMERA_ERR", "STEADY_ON", "BLINK_SLOW", "BLINK_FAST", "NO_PROXY",
     "HF_HOME", "YOLO_CONFIG_DIR", "_draw_cn_text_patch", "perf_counter",
     "is_disconnected", "test_industrial_vision_suite", "MACHINE_01",
-    "CACHE_DIR", "tau_high", "tau_low", "video_feed",
+    "CACHE_DIR", "tau_high", "tau_low", "video_feed", "face_embeddings",
+    "emp_id", "created_at", "face_only", "traffic_only", "stack_only",
 }
+
+THEME_FONT_ATTRS = ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme")
+THEME_COLOR_ATTRS = ("themeColor", "themeShade", "themeTint")
 
 
 def _cm_to_dxa(cm_val: float) -> int:
     return int(round(cm_val * 566.9291))
+
+
+def _clean_rpr_fonts(rPr, cn_font: str, en_font: str, size_pt: float | None = None, bold: bool | None = None, color_hex: str = "000000") -> None:
+    """Purge all OOXML *Theme attributes and enforce explicit clean fonts on any style or run <w:rPr>."""
+    rFonts = rPr.find(qn("w:rFonts"))
+    if rFonts is None:
+        rFonts = OxmlElement("w:rFonts")
+        rPr.insert(0, rFonts)
+    for attr in THEME_FONT_ATTRS:
+        q = qn(f"w:{attr}")
+        if q in rFonts.attrib:
+            del rFonts.attrib[q]
+    rFonts.set(qn("w:ascii"), en_font)
+    rFonts.set(qn("w:hAnsi"), en_font)
+    rFonts.set(qn("w:cs"), en_font)
+    rFonts.set(qn("w:eastAsia"), cn_font)
+
+    # Clean color & remove themeColor overrides
+    for old_c in rPr.findall(qn("w:color")):
+        rPr.remove(old_c)
+    c_el = OxmlElement("w:color")
+    c_el.set(qn("w:val"), color_hex)
+    rPr.append(c_el)
+
+    if size_pt is not None:
+        half_pt = str(int(round(size_pt * 2)))
+        for tag in ("w:sz", "w:szCs"):
+            for old in rPr.findall(qn(tag)):
+                rPr.remove(old)
+            el = OxmlElement(tag)
+            el.set(qn("w:val"), half_pt)
+            rPr.append(el)
+
+    if bold is not None:
+        for tag in ("w:b", "w:bCs"):
+            for old in rPr.findall(qn(tag)):
+                rPr.remove(old)
+            el = OxmlElement(tag)
+            el.set(qn("w:val"), "1" if bold else "0")
+            rPr.append(el)
+
+
+def _purge_doc_defaults_and_styles(doc) -> None:
+    """Purge Calibri/DengXian theme defaults across the entire styles.xml so Word & WPS match 100%."""
+    styles_el = doc.styles.element
+    docDefaults = styles_el.find(qn("w:docDefaults"))
+    if docDefaults is not None:
+        rPrDefault = docDefaults.find(qn("w:rPrDefault"))
+        if rPrDefault is not None:
+            rPr = rPrDefault.find(qn("w:rPr"))
+            if rPr is None:
+                rPr = OxmlElement("w:rPr")
+                rPrDefault.append(rPr)
+            _clean_rpr_fonts(rPr, "宋体", "Times New Roman", size_pt=12.0, bold=False)
+
+    # Purge theme attributes from all existing styles in styles.xml (especially Heading1-3 & Heading1-3Char!)
+    for st in styles_el.findall(qn("w:style")):
+        sid = st.get(qn("w:styleId"), "")
+        rPr = st.find(qn("w:rPr"))
+        if rPr is not None:
+            if sid.startswith("Heading"):
+                _clean_rpr_fonts(rPr, "黑体", "Times New Roman", bold=False)
+            elif sid.startswith("TOC") or sid in ("Normal", "Header", "Footer"):
+                _clean_rpr_fonts(rPr, "宋体", "Times New Roman", bold=False)
 
 
 def _set_run_font(
@@ -84,30 +148,42 @@ def _set_run_font(
     run.font.subscript = subscript
     run.font.color.rgb = color
     rPr = run._element.get_or_add_rPr()
-    rFonts = rPr.find(qn("w:rFonts"))
-    if rFonts is None:
-        rFonts = OxmlElement("w:rFonts")
-        rPr.insert(0, rFonts)
-    rFonts.set(qn("w:ascii"), en_font)
-    rFonts.set(qn("w:hAnsi"), en_font)
-    rFonts.set(qn("w:cs"), en_font)
-    rFonts.set(qn("w:eastAsia"), cn_font)
+    _clean_rpr_fonts(rPr, cn_font, en_font, size_pt=size_pt, bold=bold)
 
 
-def _set_style_font(style, cn_font: str, en_font: str, size_pt: float, bold: bool = False) -> None:
-    style.font.name = en_font
-    style.font.size = Pt(size_pt)
-    style.font.bold = bold
-    style.font.color.rgb = BLACK
-    rPr = style._element.get_or_add_rPr()
-    rFonts = rPr.find(qn("w:rFonts"))
-    if rFonts is None:
-        rFonts = OxmlElement("w:rFonts")
-        rPr.insert(0, rFonts)
-    rFonts.set(qn("w:ascii"), en_font)
-    rFonts.set(qn("w:hAnsi"), en_font)
-    rFonts.set(qn("w:cs"), en_font)
-    rFonts.set(qn("w:eastAsia"), cn_font)
+def _add_display_runs(
+    p,
+    text: str,
+    cn_font: str = "黑体",
+    en_font: str = "Times New Roman",
+    size_pt: float = 14.0,
+    en_bold: bool = True,
+) -> None:
+    """
+    Emit crisp publication-grade display runs (for headings, table captions, table headers, figure captions):
+      - Chinese runs: SimHei Regular (bold=False -> ZERO ugly Windows GDI synthetic faux-bold smearing!)
+      - ASCII/digits/English runs: Times New Roman Bold (true TrueType bold, visually balanced with SimHei!)
+    """
+    parts = re.split(r"([A-Za-z0-9:.\-_/()%+@=<>~]+)", text)
+    for part in parts:
+        if not part:
+            continue
+        is_ascii = bool(re.fullmatch(r"[A-Za-z0-9:.\-_/()%+@=<>~]+", part))
+        r = p.add_run(part)
+        if is_ascii:
+            _set_run_font(r, cn_font, en_font, size_pt=size_pt, bold=en_bold)
+        else:
+            _set_run_font(r, cn_font, en_font, size_pt=size_pt, bold=False)
+
+
+def _add_clean_heading(doc, text: str, level: int, page_break_before: bool | None = None):
+    """Add Heading 1/2/3 with proper Word outline level (for live TOC & STYLEREF) AND crisp zero-faux-bold runs."""
+    p = doc.add_paragraph(style=f"Heading {level}")
+    if page_break_before is not None:
+        p.paragraph_format.page_break_before = page_break_before
+    size_map = {1: 16.0, 2: 14.0, 3: 12.0}
+    _add_display_runs(p, text, cn_font="黑体", en_font="Times New Roman", size_pt=size_map[level], en_bold=True)
+    return p
 
 
 def _configure_section_page(sec) -> None:
@@ -164,10 +240,9 @@ def _set_page_numbering(sec, fmt: str = "decimal", start: int = 1) -> None:
 
 def _set_para_bottom_border(p, sz: int = 6, color: str = "000000") -> None:
     pPr = p._p.get_or_add_pPr()
-    pBdr = parse_xml(
-        f'<w:pBdr {nsdecls("w")}><w:bottom w:val="single" w:sz="{sz}" w:space="4" w:color="{color}"/></w:pBdr>'
+    pPr.append(
+        parse_xml(f'<w:pBdr {nsdecls("w")}><w:bottom w:val="single" w:sz="{sz}" w:space="4" w:color="{color}"/></w:pBdr>')
     )
-    pPr.append(pBdr)
 
 
 def _enable_update_fields_on_open(doc) -> None:
@@ -179,7 +254,6 @@ def _enable_update_fields_on_open(doc) -> None:
 
 
 def _apply_fixed_table_widths(tbl, col_widths_cm: List[float]) -> None:
-    """Enforce exact fixed column widths in Word XML so columns NEVER collapse or mis-wrap."""
     total_dxa = sum(_cm_to_dxa(w) for w in col_widths_cm)
     tblPr = tbl._tbl.tblPr
     for tag in ("w:tblW", "w:tblLayout"):
@@ -200,28 +274,14 @@ def _apply_fixed_table_widths(tbl, col_widths_cm: List[float]) -> None:
 
     for row in tbl.rows:
         for idx, w_cm in enumerate(col_widths_cm):
-            cell = row.cells[idx]
-            tcPr = cell._tc.get_or_add_tcPr()
+            tcPr = row.cells[idx]._tc.get_or_add_tcPr()
             for old in tcPr.findall(qn("w:tcW")):
                 tcPr.remove(old)
             tcPr.append(parse_xml(f'<w:tcW {nsdecls("w")} w:w="{_cm_to_dxa(w_cm)}" w:type="dxa"/>'))
 
 
-def _render_math_rich_runs(
-    p,
-    text: str,
-    cn_font: str = "宋体",
-    en_font: str = "Times New Roman",
-    size_pt: float = 12.0,
-    is_equation: bool = False,
-) -> None:
-    """
-    Render clean typography converting:
-      - Inline citations [1], [2,3] -> true superscript
-      - Math tokens like τ_high, V_blur, θ_{y_i}, Σ_{i=1}^{N}, t_1^↑, L_ArcFace -> true Word sub/superscript
-      - Keeps real code identifiers (hsv_h, min_blur_var, etc.) literal!
-    """
-    # Regex matches: [12], or braced/unbraced math sub/superscripts
+def _render_prose_rich_runs(p, text: str, cn_font: str = "宋体", en_font: str = "Times New Roman", size_pt: float = 12.0) -> None:
+    """Render body prose with true Word superscript citations [n] and crisp math subscripts/superscripts."""
     token_re = re.compile(
         r"(\[\d+(?:[,\-–]\d+)*\])"
         r"|([A-Za-zα-ωΑ-ΩΣΔ∇τδθρσē]+)(?:_\{([^}]+)\}|_([A-Za-z0-9,]+))(?:\^\{([^}]+)\}|\^([A-Za-z0-9↑*+\-]+))?"
@@ -234,18 +294,14 @@ def _render_math_rich_runs(
             r = p.add_run(text[pos:start])
             _set_run_font(r, cn_font, en_font, size_pt)
 
-        # Case 1: Citation [n]
         if m.group(1):
             r = p.add_run(m.group(1))
             _set_run_font(r, cn_font, en_font, size_pt, superscript=True)
-        # Case 2: Base with subscript (+ optional superscript)
         elif m.group(2):
             full_tok = m.group(0)
             base = m.group(2)
             sub_txt = m.group(3) if m.group(3) is not None else m.group(4)
             sup_txt = m.group(5) if m.group(5) is not None else m.group(6)
-            # Check if this token is actually inside a code identifier (e.g., hsv_h, min_blur_var)
-            # Expand around match to check surrounding word chars
             l_ext = start
             while l_ext > 0 and (text[l_ext - 1].isalnum() or text[l_ext - 1] == "_"):
                 l_ext -= 1
@@ -254,13 +310,20 @@ def _render_math_rich_runs(
                 r_ext += 1
             word_whole = text[l_ext:r_ext]
             is_braced_math = m.group(3) is not None
-            if (not is_equation) and (not is_braced_math) and (word_whole in CODE_IDENT_KEEP or base in CODE_IDENT_KEEP or word_whole.count("_") >= 2 or full_tok.startswith("02_") or full_tok.startswith("08_")):
+            if (not is_braced_math) and (
+                word_whole in CODE_IDENT_KEEP
+                or base in CODE_IDENT_KEEP
+                or word_whole.count("_") >= 2
+                or full_tok.startswith("02_")
+                or full_tok.startswith("06_")
+                or full_tok.startswith("07_")
+                or full_tok.startswith("08_")
+            ):
                 r = p.add_run(full_tok)
                 _set_run_font(r, cn_font, en_font, size_pt)
             else:
                 r_b = p.add_run(base)
-                use_italic = is_equation and (len(base) == 1 and base.isalpha())
-                _set_run_font(r_b, cn_font, en_font, size_pt, italic=use_italic)
+                _set_run_font(r_b, cn_font, en_font, size_pt, italic=(len(base) == 1 and base.isalpha()))
                 if sub_txt:
                     clean_sub = sub_txt.replace("{", "").replace("}", "").replace("_", "")
                     r_sub = p.add_run(clean_sub)
@@ -268,12 +331,10 @@ def _render_math_rich_runs(
                 if sup_txt:
                     r_sup = p.add_run(sup_txt)
                     _set_run_font(r_sup, cn_font, en_font, size_pt, superscript=True)
-        # Case 3: Base with braced superscript only (e.g., e^{-z_c})
         elif m.group(7):
             r_b = p.add_run(m.group(7))
-            _set_run_font(r_b, cn_font, en_font, size_pt, italic=is_equation)
-            sup_clean = m.group(8).replace("_", "")
-            r_sup = p.add_run(sup_clean)
+            _set_run_font(r_b, cn_font, en_font, size_pt, italic=True)
+            r_sup = p.add_run(m.group(8).replace("_", ""))
             _set_run_font(r_sup, cn_font, en_font, size_pt, superscript=True)
 
         pos = end
@@ -298,12 +359,12 @@ def _add_body_paragraph(
     p.paragraph_format.line_spacing = Pt(line_pt)
     p.paragraph_format.space_before = Pt(0)
     p.paragraph_format.space_after = Pt(0)
-    _render_math_rich_runs(p, text, "宋体", "Times New Roman", size_pt, is_equation=False)
+    _render_prose_rich_runs(p, text, "宋体", "Times New Roman", size_pt)
     return p
 
 
-def _add_equation(doc, formula_str: str, eq_num: str) -> None:
-    """Single-line centered academic equation in a fixed-width hidden-border 3-column table."""
+def _add_omml_equation(doc, eq_id: str, eq_label: str) -> None:
+    """Native clickable Microsoft Word Equation (<m:oMath>) centered with right-aligned chapter number."""
     tbl = doc.add_table(rows=1, cols=3)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     tbl.autofit = False
@@ -318,7 +379,6 @@ def _add_equation(doc, formula_str: str, eq_num: str) -> None:
         )
     )
     _apply_fixed_table_widths(tbl, [1.0, 13.1, 1.4])
-
     for idx in range(3):
         tbl.cell(0, idx).vertical_alignment = WD_ALIGN_VERTICAL.CENTER
 
@@ -328,7 +388,7 @@ def _add_equation(doc, formula_str: str, eq_num: str) -> None:
     p_mid.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
     p_mid.paragraph_format.space_before = Pt(5)
     p_mid.paragraph_format.space_after = Pt(5)
-    _render_math_rich_runs(p_mid, formula_str, "宋体", "Cambria Math", 10.5, is_equation=True)
+    p_mid._p.append(build_omml_equation(eq_id))
 
     p_num = tbl.cell(0, 2).paragraphs[0]
     p_num.alignment = WD_ALIGN_PARAGRAPH.RIGHT
@@ -336,12 +396,11 @@ def _add_equation(doc, formula_str: str, eq_num: str) -> None:
     p_num.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
     p_num.paragraph_format.space_before = Pt(5)
     p_num.paragraph_format.space_after = Pt(5)
-    r_num = p_num.add_run(eq_num)
+    r_num = p_num.add_run(eq_label)
     _set_run_font(r_num, "宋体", "Times New Roman", 10.5)
 
 
 def _compute_smart_col_widths(headers: List[str], rows: List[List[str]]) -> List[float]:
-    """Compute proportional column widths summing to PRINTABLE_WIDTH_CM (15.5 cm)."""
     n = len(headers)
     if n == 3 and "符号" in headers[0]:
         return [3.2, 10.5, 1.8]
@@ -349,6 +408,12 @@ def _compute_smart_col_widths(headers: List[str], rows: List[List[str]]) -> List
         return [3.0, 3.2, 9.3]
     if n == 3 and "测试编号" in headers[0]:
         return [1.8, 4.2, 9.5]
+    if n == 3 and "接口路径" in headers[0]:
+        return [3.5, 3.2, 8.8]
+    if n == 3 and "输出确认状态" in headers[0]:
+        return [2.7, 6.8, 6.0]
+    if n == 4 and "数据表名称" in headers[0]:
+        return [2.7, 5.2, 3.5, 4.1]
     if n == 4 and "许可证" in headers[2]:
         return [2.7, 4.2, 3.2, 5.4]
     if n == 4 and "物理意义" in headers[3]:
@@ -357,23 +422,20 @@ def _compute_smart_col_widths(headers: List[str], rows: List[List[str]]) -> List
         return [2.2, 4.4, 2.2, 6.7]
     if n == 4 and "验证维度" in headers[0]:
         return [2.3, 5.4, 4.6, 3.2]
-    if n == 9:  # Table 5-1 S2TLD 9-column wide ablation table
+    if n == 4 and "工况编号" in headers[0]:
+        return [5.2, 2.0, 2.9, 5.4]
+    if n == 9:
         return [3.2, 1.2, 2.6, 1.4, 1.7, 1.2, 1.2, 1.6, 1.4]
-    if n == 7:  # Table 5-2 LFW 7-column ablation table
+    if n == 7:
         return [3.6, 2.0, 1.7, 2.2, 2.2, 1.8, 2.0]
-    if n == 6:  # Table 5-3 Hardware benchmark table
+    if n == 6:
         return [3.9, 2.0, 2.3, 2.5, 2.5, 2.3]
-    # Generic fallback proportional to max display length
-    weights = []
-    for j in range(n):
-        mlen = max([len(headers[j])] + [len(str(r[j])) for r in rows])
-        weights.append(max(4.0, min(28.0, float(mlen))))
+    weights = [max(4.0, min(28.0, float(max([len(headers[j])] + [len(str(r[j])) for r in rows])))) for j in range(n)]
     s = sum(weights)
     return [round(PRINTABLE_WIDTH_CM * w / s, 2) for w in weights]
 
 
 def _add_three_line_table(doc, caption: str, headers: List[str], rows: List[List[str]]) -> None:
-    """Standard GB/T 7713.1 Chinese academic three-line table (三线表) with caption above & anti-orphan header."""
     pc = doc.add_paragraph()
     pc.alignment = WD_ALIGN_PARAGRAPH.CENTER
     pc.paragraph_format.first_line_indent = Pt(0)
@@ -381,8 +443,7 @@ def _add_three_line_table(doc, caption: str, headers: List[str], rows: List[List
     pc.paragraph_format.space_before = Pt(8)
     pc.paragraph_format.space_after = Pt(4)
     pc.paragraph_format.keep_with_next = True
-    rc = pc.add_run(caption)
-    _set_run_font(rc, "黑体", "Times New Roman", 10.5, bold=True)
+    _add_display_runs(pc, caption, cn_font="黑体", en_font="Times New Roman", size_pt=10.5, en_bold=True)
 
     tbl = doc.add_table(rows=len(rows) + 1, cols=len(headers))
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -398,10 +459,8 @@ def _add_three_line_table(doc, caption: str, headers: List[str], rows: List[List
             '</w:tblBorders>'
         )
     )
-    col_widths = _compute_smart_col_widths(headers, rows)
-    _apply_fixed_table_widths(tbl, col_widths)
+    _apply_fixed_table_widths(tbl, _compute_smart_col_widths(headers, rows))
 
-    # Header row: repeat on page break + cantSplit + keep_with_next (prevents orphan header at page bottom!)
     trPr0 = tbl.rows[0]._tr.get_or_add_trPr()
     trPr0.append(OxmlElement("w:tblHeader"))
     trPr0.append(OxmlElement("w:cantSplit"))
@@ -412,9 +471,7 @@ def _add_three_line_table(doc, caption: str, headers: List[str], rows: List[List
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
         tcPr = cell._tc.get_or_add_tcPr()
         tcPr.append(
-            parse_xml(
-                f'<w:tcBorders {nsdecls("w")}><w:bottom w:val="single" w:sz="6" w:space="0" w:color="{RULE_HEX}"/></w:tcBorders>'
-            )
+            parse_xml(f'<w:tcBorders {nsdecls("w")}><w:bottom w:val="single" w:sz="6" w:space="0" w:color="{RULE_HEX}"/></w:tcBorders>')
         )
         p = cell.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -423,13 +480,11 @@ def _add_three_line_table(doc, caption: str, headers: List[str], rows: List[List
         p.paragraph_format.space_before = Pt(3)
         p.paragraph_format.space_after = Pt(3)
         p.paragraph_format.keep_with_next = True
-        r = p.add_run(htxt)
-        _set_run_font(r, "黑体", "Times New Roman", font_sz, bold=True)
+        _add_display_runs(p, htxt, cn_font="黑体", en_font="Times New Roman", size_pt=font_sz, en_bold=True)
 
-    # Decide which text-heavy columns should be left-aligned for crisp readability
     left_cols = {0}
     for j, htxt in enumerate(headers):
-        if any(k in htxt for k in ("说明", "含义", "意义", "依据", "断言", "具体参数", "替换路径")):
+        if any(k in htxt for k in ("说明", "含义", "意义", "依据", "断言", "具体参数", "替换路径", "字段", "条件", "表现", "载荷")):
             left_cols.add(j)
 
     for i, rvals in enumerate(rows):
@@ -444,7 +499,7 @@ def _add_three_line_table(doc, caption: str, headers: List[str], rows: List[List
             p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
             p.paragraph_format.space_before = Pt(2.5)
             p.paragraph_format.space_after = Pt(2.5)
-            _render_math_rich_runs(p, str(val), "宋体", "Times New Roman", font_sz, is_equation=False)
+            _render_prose_rich_runs(p, str(val), "宋体", "Times New Roman", font_sz)
 
     sp = doc.add_paragraph()
     sp.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
@@ -463,7 +518,6 @@ def _add_figure(doc, img_path: Path, caption: str, width_cm: float = 14.2) -> No
     p_img = doc.add_paragraph()
     p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_img.paragraph_format.first_line_indent = Pt(0)
-    # CRITICAL: Override Normal's EXACTLY 20pt line spacing so Word NEVER clips inline images!
     p_img.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
     p_img.paragraph_format.space_before = Pt(8)
     p_img.paragraph_format.space_after = Pt(3)
@@ -476,8 +530,8 @@ def _add_figure(doc, img_path: Path, caption: str, width_cm: float = 14.2) -> No
     p_cap.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
     p_cap.paragraph_format.space_before = Pt(2)
     p_cap.paragraph_format.space_after = Pt(8)
-    r_cap = p_cap.add_run(caption)
-    _set_run_font(r_cap, "宋体", "Times New Roman", 10.5, bold=True)
+    # Crisp SimHei Regular (or SimSun Regular) — ZERO faux-bold jagged strokes!
+    _add_display_runs(p_cap, caption, cn_font="黑体", en_font="Times New Roman", size_pt=10.5, en_bold=True)
 
 
 def _add_unnumbered_front_title(doc, title: str) -> None:
@@ -488,8 +542,7 @@ def _add_unnumbered_front_title(doc, title: str) -> None:
     p.paragraph_format.space_before = Pt(6)
     p.paragraph_format.space_after = Pt(14)
     p.paragraph_format.keep_with_next = True
-    r = p.add_run(title)
-    _set_run_font(r, "黑体", "Times New Roman", 16.0, bold=True)
+    _add_display_runs(p, title, cn_font="黑体", en_font="Times New Roman", size_pt=16.0, en_bold=True)
 
 
 def build_hgnu_thesis() -> Dict[str, Any]:
@@ -498,17 +551,18 @@ def build_hgnu_thesis() -> Dict[str, Any]:
 
     doc = docx.Document()
     _enable_update_fields_on_open(doc)
+    _purge_doc_defaults_and_styles(doc)
 
-    # Configure built-in styles strictly to HGNU + GB/T 7713.1-2006
+    # Configure built-in styles strictly to HGNU + GB/T 7713.1-2006 with ZERO theme leaks & ZERO faux-bold
     normal = doc.styles["Normal"]
-    _set_style_font(normal, "宋体", "Times New Roman", 12.0, bold=False)
+    _clean_rpr_fonts(normal._element.get_or_add_rPr(), "宋体", "Times New Roman", size_pt=12.0, bold=False)
     normal.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
     normal.paragraph_format.line_spacing = Pt(20.0)
     normal.paragraph_format.first_line_indent = Pt(24.0)
     normal.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
 
     h1 = doc.styles["Heading 1"]
-    _set_style_font(h1, "黑体", "Times New Roman", 16.0, bold=True)
+    _clean_rpr_fonts(h1._element.get_or_add_rPr(), "黑体", "Times New Roman", size_pt=16.0, bold=False)
     h1.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
     h1.paragraph_format.first_line_indent = Pt(0)
     h1.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
@@ -518,7 +572,7 @@ def build_hgnu_thesis() -> Dict[str, Any]:
     h1.paragraph_format.keep_with_next = True
 
     h2 = doc.styles["Heading 2"]
-    _set_style_font(h2, "黑体", "Times New Roman", 14.0, bold=True)
+    _clean_rpr_fonts(h2._element.get_or_add_rPr(), "黑体", "Times New Roman", size_pt=14.0, bold=False)
     h2.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
     h2.paragraph_format.first_line_indent = Pt(0)
     h2.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
@@ -527,7 +581,7 @@ def build_hgnu_thesis() -> Dict[str, Any]:
     h2.paragraph_format.keep_with_next = True
 
     h3 = doc.styles["Heading 3"]
-    _set_style_font(h3, "黑体", "Times New Roman", 12.0, bold=True)
+    _clean_rpr_fonts(h3._element.get_or_add_rPr(), "黑体", "Times New Roman", size_pt=12.0, bold=False)
     h3.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
     h3.paragraph_format.first_line_indent = Pt(0)
     h3.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
@@ -552,24 +606,21 @@ def build_hgnu_thesis() -> Dict[str, Any]:
     p_uni.paragraph_format.first_line_indent = Pt(0)
     p_uni.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
     p_uni.paragraph_format.space_after = Pt(12)
-    r_uni = p_uni.add_run(meta["university"])
-    _set_run_font(r_uni, "黑体", "Times New Roman", 28.0, bold=True)
+    _add_display_runs(p_uni, meta["university"], cn_font="黑体", size_pt=28.0)
 
     p_doc_type = doc.add_paragraph()
     p_doc_type.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_doc_type.paragraph_format.first_line_indent = Pt(0)
     p_doc_type.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
     p_doc_type.paragraph_format.space_after = Pt(34)
-    r_dt = p_doc_type.add_run("本科毕业设计（论文）")
-    _set_run_font(r_dt, "黑体", "Times New Roman", 22.0, bold=True)
+    _add_display_runs(p_doc_type, "本科毕业设计（论文）", cn_font="黑体", size_pt=22.0)
 
     p_tcn = doc.add_paragraph()
     p_tcn.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_tcn.paragraph_format.first_line_indent = Pt(0)
     p_tcn.paragraph_format.line_spacing = 1.35
     p_tcn.paragraph_format.space_after = Pt(14)
-    r_tcn = p_tcn.add_run(meta["title_cn"])
-    _set_run_font(r_tcn, "黑体", "Times New Roman", 18.0, bold=True)
+    _add_display_runs(p_tcn, meta["title_cn"], cn_font="黑体", size_pt=18.0)
 
     p_ten = doc.add_paragraph()
     p_ten.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -607,8 +658,7 @@ def build_hgnu_thesis() -> Dict[str, Any]:
         p0.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
         p0.paragraph_format.space_before = Pt(6)
         p0.paragraph_format.space_after = Pt(6)
-        rk = p0.add_run(k)
-        _set_run_font(rk, "黑体", "Times New Roman", 14.0, bold=True)
+        _add_display_runs(p0, k, cn_font="黑体", size_pt=14.0)
 
         c1._tc.get_or_add_tcPr().append(
             parse_xml(f'<w:tcBorders {nsdecls("w")}><w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/></w:tcBorders>')
@@ -622,7 +672,7 @@ def build_hgnu_thesis() -> Dict[str, Any]:
         rv = p1.add_run(v)
         _set_run_font(rv, "宋体", "Times New Roman", 14.0)
 
-    # Page 2: Originality Declaration & Copyright Authorization
+    # Page 2: Originality Declaration
     doc.add_page_break()
     _add_unnumbered_front_title(doc, "黄冈师范学院本科毕业论文（设计）原创性声明")
     _add_body_paragraph(
@@ -658,7 +708,7 @@ def build_hgnu_thesis() -> Dict[str, Any]:
     _set_run_font(r_s3, "宋体", "Times New Roman", 12.0)
 
     # =========================================================================
-    # SECTION 2: Frontmatter (CN Abstract, EN Abstract, Auto TOC, Symbols) -> Roman I, II, III
+    # SECTION 2: Frontmatter -> Uppercase Roman I, II, III...
     # =========================================================================
     sec2 = doc.add_section(WD_SECTION.NEW_PAGE)
     _configure_section_page(sec2)
@@ -688,8 +738,7 @@ def build_hgnu_thesis() -> Dict[str, Any]:
     p_kw.paragraph_format.space_before = Pt(12)
     p_kw.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
     p_kw.paragraph_format.line_spacing = Pt(20.0)
-    rk1 = p_kw.add_run("关键词：")
-    _set_run_font(rk1, "黑体", "Times New Roman", 12.0, bold=True)
+    _add_display_runs(p_kw, "关键词：", cn_font="黑体", size_pt=12.0)
     rk2 = p_kw.add_run(data["keywords_cn"])
     _set_run_font(rk2, "宋体", "Times New Roman", 12.0)
 
@@ -712,7 +761,7 @@ def build_hgnu_thesis() -> Dict[str, Any]:
     p_toc = doc.add_paragraph()
     p_toc.paragraph_format.first_line_indent = Pt(0)
     p_toc.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
-    _add_word_field(p_toc, 'TOC \\o "1-3" \\h \\z \\u', "宋体", "Times New Roman", 12.0, placeholder="（右键点击此处选择“更新域”以刷新目录页码）")
+    _add_word_field(p_toc, 'TOC \\o "1-3" \\h \\z \\u', "宋体", "Times New Roman", 12.0, placeholder="（右键点击选择“更新域”以刷新目录）")
 
     doc.add_page_break()
     _add_unnumbered_front_title(doc, "主要符号与缩略语说明")
@@ -724,7 +773,7 @@ def build_hgnu_thesis() -> Dict[str, Any]:
     )
 
     # =========================================================================
-    # SECTION 3: Main Body (Chapters 1-6 + References + Acknowledgements + Appendix) -> Arabic 1, 2, 3
+    # SECTION 3: Main Body -> Arabic 1, 2, 3... + Dynamic STYLEREF 1 Header
     # =========================================================================
     sec3 = doc.add_section(WD_SECTION.NEW_PAGE)
     _configure_section_page(sec3)
@@ -750,25 +799,22 @@ def build_hgnu_thesis() -> Dict[str, Any]:
     first_h1 = True
     for kind, content in data["blocks"]:
         if kind == "h1":
-            p = doc.add_heading(content, level=1)
-            if first_h1:
-                p.paragraph_format.page_break_before = False
-                first_h1 = False
+            _add_clean_heading(doc, content, level=1, page_break_before=(False if first_h1 else True))
+            first_h1 = False
         elif kind == "h2":
-            doc.add_heading(content, level=2)
+            _add_clean_heading(doc, content, level=2)
         elif kind == "h3":
-            doc.add_heading(content, level=3)
+            _add_clean_heading(doc, content, level=3)
         elif kind == "p":
             _add_body_paragraph(doc, content)
-        elif kind == "eq":
-            _add_equation(doc, content[0], content[1])
+        elif kind == "omml":
+            _add_omml_equation(doc, content[0], content[1])
         elif kind == "table":
             _add_three_line_table(doc, content[0], content[1], content[2])
         elif kind == "fig":
             _add_figure(doc, content[0], content[1])
 
-    # References (GB/T 7714-2015, Hanging Indent 2 chars, 5号宋体 + Times New Roman)
-    doc.add_heading("参考文献", level=1)
+    _add_clean_heading(doc, "参考文献", level=1, page_break_before=True)
     for ref in data["references"]:
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
@@ -781,30 +827,29 @@ def build_hgnu_thesis() -> Dict[str, Any]:
         r = p.add_run(ref)
         _set_run_font(r, "宋体", "Times New Roman", 10.5)
 
-    # Acknowledgements
-    doc.add_heading("致　谢", level=1)
+    _add_clean_heading(doc, "致　谢", level=1, page_break_before=True)
     for para_txt in data["acknowledgements"].split("\n"):
         _add_body_paragraph(doc, para_txt)
 
-    # Appendix A
-    doc.add_heading("附录 A  系统自动化回归测试清单", level=1)
+    _add_clean_heading(doc, "附录 A  系统自动化回归测试清单", level=1, page_break_before=True)
     _add_body_paragraph(
         doc,
-        "为确保算法逻辑、硬件加速、界面响应与工程安全规范的可复现性，本系统在 08_tests/test_industrial_vision_suite.py 中构建了 13 项覆盖全栈的 pytest 自动化回归测试，测试项目及验证内容汇总如表 A-1 所示。",
+        "为确保算法逻辑、硬件加速、界面响应与工程安全规范的可复现性，本系统在 08_tests/test_industrial_vision_suite.py 中构建了 15 项覆盖全栈的 pytest 自动化回归测试，具体测试项与核心验证边界如表 A-1 所示。",
     )
     _add_three_line_table(
         doc,
-        "表A-1 系统全栈自动化回归测试套件验证清单（13/13 全部通过）",
+        "表A-1 系统全栈自动化回归测试套件验证清单（15/15 全部通过）",
         ["测试编号", "测试模块", "核心验证断言与覆盖边界"],
         [[tid, tmod, tdesc] for (tid, tmod, tdesc) in data["appendix_tests"]],
     )
 
-    out_docx = OUT_DIR / "毕业论文_标准学术排版_终版.docx"
+    out_docx = OUT_DIR / "黄冈师范学院_本科毕业论文_精排终版.docx"
     doc.save(str(out_docx))
-    try:
-        doc.save(str(OUT_DIR / "毕业论文完整正文_带高清图表.docx"))
-    except PermissionError:
-        pass
+    for mirror_name in ("毕业论文_标准学术排版_终版.docx", "毕业论文完整正文_带高清图表.docx"):
+        try:
+            doc.save(str(OUT_DIR / mirror_name))
+        except PermissionError:
+            pass
 
     # Synchronized clean Markdown manuscript
     md_lines: List[str] = [
@@ -827,8 +872,8 @@ def build_hgnu_thesis() -> Dict[str, Any]:
             md_lines.append(f"\n### {content}\n")
         elif kind == "p":
             md_lines.append(content + "\n")
-        elif kind == "eq":
-            md_lines.append(f"\n$$\n{content[0]} \\tag{{{content[1].strip('()')}}}\n$$\n")
+        elif kind == "omml":
+            md_lines.append(f"\n> [原生 Word 公式 {content[1]}]\n")
         elif kind == "table":
             cap, hdrs, rws = content
             md_lines.append(f"\n**{cap}**\n")
@@ -846,15 +891,16 @@ def build_hgnu_thesis() -> Dict[str, Any]:
     md_lines.append("\n# 致谢\n")
     md_lines.append(data["acknowledgements"] + "\n")
 
-    out_md = OUT_DIR / "毕业论文_标准学术排版_终版.md"
+    out_md = OUT_DIR / "黄冈师范学院_本科毕业论文_精排终版.md"
     full_md = "\n".join(md_lines)
     out_md.write_text(full_md, encoding="utf-8")
-    try:
-        (OUT_DIR / "毕业论文完整正文.md").write_text(full_md, encoding="utf-8")
-    except PermissionError:
-        pass
+    for mirror_md in ("毕业论文_标准学术排版_终版.md", "毕业论文完整正文.md"):
+        try:
+            (OUT_DIR / mirror_md).write_text(full_md, encoding="utf-8")
+        except PermissionError:
+            pass
 
-    # Automated De-AI, Citation Sequence & Character Count Audit
+    # Automated De-AI, Anti-Slang, Citation Sequence & Character Count Audit
     all_prose = "\n".join(
         [data["abstract_cn"], data["acknowledgements"]]
         + [c for k, c in data["blocks"] if k in ("p", "h1", "h2", "h3")]
@@ -865,7 +911,7 @@ def build_hgnu_thesis() -> Dict[str, Any]:
     forbidden_patterns = [
         r"随着.{0,12}深入推进", r"痛点", r"四大核心创新", r"直降", r"飙升", r"暴增",
         r"铁证", r"完美", r"彻底根治", r"展现出巨大潜力", r"总而言之", r"综上所述",
-        r"值得注意的是", r"秒开", r"硬核", r"！", r"!",
+        r"值得注意的是", r"秒开", r"硬核", r"烤机", r"兜底", r"！", r"!",
     ]
     ai_hits = [pat for pat in forbidden_patterns if re.search(pat, all_prose)]
 
@@ -878,19 +924,19 @@ def build_hgnu_thesis() -> Dict[str, Any]:
 
     audit = {
         "docx_path": str(out_docx),
-        "md_path": str(out_md),
         "sections_count": len(doc.sections),
         "figures_embedded": sum(1 for k, _ in data["blocks"] if k == "fig"),
         "tables_count": sum(1 for k, _ in data["blocks"] if k == "table") + 2,
-        "equations_count": sum(1 for k, _ in data["blocks"] if k == "eq"),
+        "native_omml_equations": sum(1 for k, _ in data["blocks"] if k == "omml"),
         "references_count": len(data["references"]),
         "chinese_char_count": cn_chars,
         "non_whitespace_char_count": total_chars,
-        "ai_cliche_hits": ai_hits,
+        "ai_cliche_or_slang_hits": ai_hits,
         "citation_first_order_matches_1_to_N": first_order == expected_order,
+        "citation_first_order": first_order,
     }
     print("[THESIS AUDIT]", audit)
-    assert len(ai_hits) == 0, f"AI cliché audit failed: {ai_hits}"
+    assert len(ai_hits) == 0, f"Forbidden phrasing audit failed: {ai_hits}"
     assert first_order == expected_order, f"Citation sequence mismatch: got {first_order}, expected {expected_order}"
     return audit
 

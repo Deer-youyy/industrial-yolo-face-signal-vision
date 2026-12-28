@@ -196,10 +196,16 @@ def render_fig0_architecture() -> None:
 
 
 def render_data_figures_1_to_8(run_soak: bool = False) -> Dict:
-    # Load single canonical benchmark summary (latest report) + YOLO26s bench so chart & table match 100%
-    rep_dirs = sorted(EVAL_DIR.glob("report_*"), reverse=True)
-    hw_raw = json.loads((rep_dirs[0] / "summary.json").read_text(encoding="utf-8"))["hardware_benchmark_ms"]
-    y26 = json.loads((EVAL_DIR / "yolo26s_local_bench.json").read_text(encoding="utf-8"))
+    # Load single locked canonical benchmark snapshot so fig1, Table 5-4, prose & PPT match 100.00%
+    canon_path = EVAL_DIR / "canonical_hardware_benchmark.json"
+    if canon_path.exists():
+        canon = json.loads(canon_path.read_text(encoding="utf-8"))
+        hw_raw = canon["hardware_benchmark_ms"]
+        y26 = {"CPU": {"p50_ms": canon["yolo26s_ms"]["OpenVINO CPU"]}, "GPU": {"p50_ms": canon["yolo26s_ms"]["OpenVINO GPU"]}}
+    else:
+        rep_dirs = sorted(EVAL_DIR.glob("report_*"), reverse=True)
+        hw_raw = json.loads((rep_dirs[0] / "summary.json").read_text(encoding="utf-8"))["hardware_benchmark_ms"]
+        y26 = json.loads((EVAL_DIR / "yolo26s_local_bench.json").read_text(encoding="utf-8"))
     hw = {
         "YOLO11n\n(COCO)": hw_raw["YOLO11n (640)"],
         "YOLO11s\n(S2TLD)": hw_raw["S2TLD YOLO11s"],
