@@ -222,10 +222,12 @@ class SignalLightPipeline:
         }
         self._stack_fsms: Dict[str, Dict[str, StackLightChannelFSM]] = {}
 
-        # Pace throttling cache
+        # Pace throttling & fixed-machine stack-box localization cache
         self._last_process_ts: float = 0.0
         self._cached_tl: List[TrafficLightResult] = []
         self._cached_st: List[StackLightResult] = []
+        self._st_tick_count: int = 0
+        self._cached_st_targets: List[Tuple[str, str, Tuple[int, int, int, int], List[str]]] = []
 
     def reset_state(self) -> None:
         self.tl_tracker.reset()
@@ -235,6 +237,8 @@ class SignalLightPipeline:
                 fsm.reset()
         self._cached_tl.clear()
         self._cached_st.clear()
+        self._cached_st_targets.clear()
+        self._st_tick_count = 0
         self._last_process_ts = 0.0
 
     def get_timeline_snapshot(self, machine_id: str = "MACHINE_01", now_ts: Optional[float] = None) -> Dict[str, List[Tuple[float, Optional[int]]]]:
@@ -368,13 +372,22 @@ class SignalLightPipeline:
         fh, fw = frame_bgr.shape[:2]
         targets: List[Tuple[str, str, Tuple[int, int, int, int], List[str]]] = []
 
-        # 1. If a custom YOLO stack-light detector is deployed, use it dynamically (sorted left-to-right -> MACHINE_01..N)
+        # 1. If a custom YOLO stack-light detector is deployed, re-localize every 6 ticks (bolted-down machine lamps)
+        self._st_tick_count += 1
         if self.st_detector is not None:
-            raw = self.st_detector.detect(frame_bgr, conf_threshold=self.st_conf)
-            raw.sort(key=lambda item: float(item[0][0]))
-            for idx, (box, score, cid, cname) in enumerate(raw):
-                bbox = (int(box[0]), int(box[1]), int(box[2]), int(box[3]))
-                targets.append((f"MACHINE_{idx+1:02d}", f"产线机台塔灯#{idx+1}", bbox, ["RED", "YELLOW", "GREEN"]))
+            if not self._cached_st_targets or (self._st_tick_count % 6 == 1):
+                raw = self.st_detector.detect(frame_bgr, conf_threshold=self.st_conf)
+                raw.sort(key=lambda item: float(item[0][0]))
+                found = []
+                for idx, (box, score, cid, cname) in enumerate(raw):
+                    bbox = (int(box[0]), int(box[1]), int(box[2]), int(box[3]))
+                    found.append((f"MACHINE_{idx+1:02d}", f"产线机台塔灯#{idx+1}", bbox, ["RED", "YELLOW", "GREEN"]))
+                if found:
+                    self._cached_st_targets = found
+                else:
+                    # Detector lost target (e.g. occlusion!) -> clear cache so fixed ROI occlusion check triggers Fail-Safe!
+                    self._cached_st_targets = []
+            targets = list(self._cached_st_targets)
 
         # 2. Fixed-camera industrial Machine ROI bindings (standard factory deployment)
         if not targets:

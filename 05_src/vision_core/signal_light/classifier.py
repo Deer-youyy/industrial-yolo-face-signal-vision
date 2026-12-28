@@ -265,9 +265,14 @@ class SignalLightClassifier:
                     c_up = c.upper()
                     if i < len(probs):
                         p_nn = float(probs[i])
-                        p_opt = float(optical_res[c_up][1])
-                        # Fuse neural Sigmoid probability with optical illumination cue for zero glare false-ONs
-                        p_fused = 0.75 * p_nn + 0.25 * p_opt
+                        opt_on, p_opt = optical_res[c_up]
+                        # Physics-guided dual-confirmation fusion:
+                        # Combines Multi-Label Sigmoid global context with optical halo certainty
+                        p_blend = 0.55 * p_nn + 0.45 * float(p_opt)
+                        if opt_on and float(p_opt) >= 0.85:
+                            p_fused = max(p_blend, 0.70 * float(p_opt))
+                        else:
+                            p_fused = p_blend
                         nn_res[c_up] = (bool(p_fused >= on_threshold), round(p_fused, 3))
                     else:
                         nn_res[c_up] = optical_res[c_up]

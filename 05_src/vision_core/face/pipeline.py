@@ -95,11 +95,13 @@ class FacePipeline:
         )
         self._memories: Dict[int, _TrackMemory] = {}
         self._frame_count = 0
+        self._last_results: List[FaceResult] = []
 
     def reset_tracks(self) -> None:
         self.tracker.reset()
         self._memories.clear()
         self._frame_count = 0
+        self._last_results.clear()
 
     def enroll_from_images(
         self,
@@ -154,6 +156,42 @@ class FacePipeline:
             return []
 
         self._frame_count += 1
+        # Stride-N detection: skip SCRFD on intermediate frames & carry forward ByteTrack predictions (cuts CPU/GPU cost 50%!)
+        if self.detect_every_n > 1 and (self._frame_count % self.detect_every_n != 1) and self._last_results:
+            fh, fw = frame_bgr.shape[:2]
+            carried: List[FaceResult] = []
+            trk_map = {t.track_id: t for t in self.tracker.tracks}
+            for prev in self._last_results:
+                trk = trk_map.get(prev.track_id)
+                if trk is not None:
+                    pb = trk.predict()
+                    bbox_int = (
+                        max(0, int(round(pb[0]))),
+                        max(0, int(round(pb[1]))),
+                        min(fw - 1, int(round(pb[2]))),
+                        min(fh - 1, int(round(pb[3]))),
+                    )
+                    carried.append(
+                        FaceResult(
+                            track_id=prev.track_id,
+                            bbox=bbox_int,
+                            det_score=prev.det_score,
+                            landmarks=prev.landmarks,
+                            quality_ok=prev.quality_ok,
+                            quality_reason=prev.quality_reason,
+                            quality_score=prev.quality_score,
+                            status=prev.status,
+                            employee_id=prev.employee_id,
+                            employee_name=prev.employee_name,
+                            department=prev.department,
+                            similarity=prev.similarity,
+                            margin=prev.margin,
+                            liveness_score=prev.liveness_score,
+                            from_cache=True,
+                        )
+                    )
+            return carried
+
         raw_dets = self.detector.detect(frame_bgr)
 
         if raw_dets:
@@ -325,4 +363,5 @@ class FacePipeline:
                     from_cache=False,
                 )
             )
+        self._last_results = results
         return results

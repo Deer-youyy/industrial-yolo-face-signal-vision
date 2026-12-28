@@ -208,7 +208,7 @@ def run_all_local_industrial_evals() -> Dict:
     sim_ts = 100.0
     for sc in range(6):
         sys_obj.signal_pipeline.reset_state()
-        # Run 6.0 seconds per scenario (100 frames); ignore first 2.5s FSM settling window, evaluate steady 3.5s (~58 frames)
+        # Run 6.0 seconds per scenario (100 frames) on a SINGLE clean monotonic clock (no wall-clock mixing!)
         for step_i in range(100):
             phase_s = step_i * dt
             sim_ts += dt
@@ -217,10 +217,18 @@ def run_all_local_industrial_evals() -> Dict:
             if step_i >= 42:  # After 2.5s settling window
                 pred_cls = _classify_stack_summary(st_list[0] if st_list else None)
                 cm[sc, pred_cls] += 1
-            if step_i in range(45, 75):  # Capture 30 crisp frames per scenario (180 frames = 12s @ 15fps demo!)
-                ann, _ = sys_obj.step(external_frame=frame, force_signal=True)
-                if ann is not None:
-                    video_frames_for_demo.append(ann)
+
+    # Separate clean pass to render 180-frame 720p backup defense demo video (no FSM timestamp conflict!)
+    demo_sys = VisionSystem(PROJECT_ROOT)
+    for sc in range(6):
+        demo_sys.signal_pipeline.reset_state()
+        for step_i in range(55):
+            phase_s = step_i * dt
+            frame = _render_scenario_frame(1280, 720, phase_s, sc, face_bgr=sample_face)
+            ann, _ = demo_sys.step(external_frame=frame, force_signal=True)
+            time.sleep(0.04)
+            if step_i >= 25 and ann is not None:
+                video_frames_for_demo.append(ann)
 
     overall_acc = float(np.trace(cm) / max(1, np.sum(cm)))
     fatal_red_to_green = int(cm[0, 3] + cm[1, 3])

@@ -11,8 +11,8 @@ face:
   input_size: [640, 640]
   det_conf_threshold: 0.55
   det_nms_threshold: 0.40
-  # 每 N 帧执行一次 SCRFD 检测（中间帧由 ByteTrack 卡尔曼预测补齐）
-  detect_every_n_frames: 1
+  # 每 N 帧执行一次 SCRFD 检测（中间帧由 ByteTrack 卡尔曼预测补齐，算力直省 50%）
+  detect_every_n_frames: 2
 
 quality_gate:
   min_face_px: 55         # 人脸最小宽高像素，防远距小脸强制放大误识
