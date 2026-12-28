@@ -342,47 +342,59 @@ def run_exp_d_perturbation_robustness() -> Dict:
 
 
 def render_fig10_and_fig11(res: Dict) -> None:
-    # ---- Fig 10: Sensitivity, FSM Cutoff & Multi-Stream iGPU Concurrency (3-panel) ----
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(12.2, 3.85), dpi=300)
+    """Render Fig 10 & Fig 11 in unified Nature Portfolio NPG Palette with 95% Wilson CIs, Fisher p & Analytical FSM Bounds."""
+    import math
+    plt.rcParams["xtick.direction"] = "out"
+    plt.rcParams["ytick.direction"] = "out"
+    plt.rcParams["axes.linewidth"] = 0.75
+    N_NAVY, N_TEAL, N_RED, N_SKY, N_OCHRE = "#3C5488", "#00A087", "#E64B35", "#4DBBD5", "#D97706"
+
+    rigor_p = EVAL_DIR / "sci_statistical_rigor.json"
+    rigor = json.loads(rigor_p.read_text(encoding="utf-8")) if rigor_p.exists() else {}
+
+    # ---- Fig 10: Sensitivity, Analytical FSM Bound & Multi-Stream iGPU Concurrency (3-panel Nature Style) ----
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(12.2, 3.9), dpi=300)
 
     # (a) LFW Threshold Sensitivity
     a = res["exp_a_lfw_sensitivity"]
-    ax1.plot(a["taus"], a["tar_percent"], "-o", markersize=2.6, lw=1.6, color=NAVY, label="真识率 TAR (%)")
-    ax1.plot(a["taus"], a["far_percent"], "--s", markersize=2.6, lw=1.5, color=BRICK, label="误识率 FAR (%)")
-    ax1.plot(a["taus"], a["f1_percent"], "-.", lw=1.5, color=GREEN, label="开放集 F1 (%)")
-    ax1.axvline(0.45, color=BLUE, ls=":", lw=1.5, label=r"部署阈值 $\tau_{\mathrm{high}}=0.45$")
+    ax1.axvspan(0.325, 0.475, color=N_TEAL, alpha=0.09, label="零误识宽平台 [0.325, 0.475]")
+    ax1.plot(a["taus"], a["tar_percent"], "-o", markersize=2.8, lw=1.6, color=N_NAVY, label="真识率 TAR (%)")
+    ax1.plot(a["taus"], a["far_percent"], "--s", markersize=2.6, lw=1.5, color=N_RED, label="误识率 FAR (%)")
+    ax1.plot(a["taus"], a["f1_percent"], "-.", lw=1.5, color=N_TEAL, label="开放集 F1 (%)")
+    ax1.axvline(0.45, color="#1A202C", ls=":", lw=1.3, label=r"部署阈值 $\tau_{\mathrm{high}}=0.45$")
     ax1.set_xlabel(r"决策阈值 $\tau_{\mathrm{high}}$", fontsize=9.2, fontproperties=FP_REG)
     ax1.set_ylabel("指标百分比 (%)", fontsize=9.2, fontproperties=FP_REG)
     ax1.set_title("(a) 开放集人脸阈值敏感性", fontsize=9.8, fontproperties=FP_BOLD)
-    ax1.set_ylim(-2, 106)
-    ax1.legend(loc="center left", fontsize=7.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
-    ax1.grid(linestyle="--", alpha=0.35)
+    ax1.set_ylim(-2, 107)
+    ax1.legend(loc="center left", fontsize=7.0, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+    ax1.grid(axis="y", linestyle=":", alpha=0.65, color="#CBD5E1")
+    ax1.set_axisbelow(True)
     ax1.spines["top"].set_visible(False); ax1.spines["right"].set_visible(False)
 
-    # (b) Stack-Light FSM FPS Jitter Error
+    # (b) Stack-Light FSM FPS Jitter Error + Analytical Theoretical Upper Bound
     b = res["exp_b_fsm_boundary"]
-    x_f = np.arange(len(b["fps_list"]))
-    w = 0.34
-    b1 = ax2.bar(x_f - w / 2, b["slow_1hz_err_pct"], w, label="1.0 Hz 慢闪误差", color=SKY, edgecolor="#334155", lw=0.5)
-    b2 = ax2.bar(x_f + w / 2, b["fast_2_5hz_err_pct"], w, label="2.5 Hz 快闪误差", color=NAVY, edgecolor="#334155", lw=0.5)
-    for bars in (b1, b2):
-        for bar in bars:
-            v = bar.get_height()
-            ax2.text(bar.get_x() + bar.get_width() / 2, v + 0.12, f"{v:.1f}%", ha="center", va="bottom", fontsize=7.0, fontproperties=FP_NUM)
-    ax2.set_xticks(x_f)
-    ax2.set_xticklabels([f"{f}" for f in b["fps_list"]], fontsize=8.4, fontproperties=FP_NUM)
+    fps_arr = np.array(b["fps_list"], dtype=float)
+    if rigor and "mtrl_fsm_theoretical_bounds" in rigor:
+        bnd = np.array(rigor["mtrl_fsm_theoretical_bounds"]["analytical_max_err_1hz_pct"], dtype=float)
+        ax2.fill_between(fps_arr, 0, bnd, color=N_SKY, alpha=0.14, label="解析理论上界区")
+        ax2.plot(fps_arr, bnd, "--", lw=1.4, color=N_NAVY, label="解析上界 Δf/f")
+    ax2.plot(fps_arr, b["slow_1hz_err_pct"], "-o", markersize=4.5, lw=1.7, color=N_TEAL, label="1.0 Hz 慢闪 (±25%抖动)")
+    ax2.plot(fps_arr, b["fast_2_5hz_err_pct"], "-^", markersize=4.5, lw=1.7, color=N_OCHRE, label="2.5 Hz 快闪 (±25%抖动)")
+    ax2.set_xticks(fps_arr)
+    ax2.set_xticklabels([f"{int(f)}" for f in fps_arr], fontsize=8.4, fontproperties=FP_NUM)
     ax2.set_xlabel("宿主机波动帧率基准 (FPS)", fontsize=9.2, fontproperties=FP_REG)
     ax2.set_ylabel("频率测算相对误差 (%)", fontsize=9.2, fontproperties=FP_REG)
-    ax2.set_title("(b) 帧率抖动下闪烁测频误差", fontsize=9.8, fontproperties=FP_BOLD)
-    ax2.set_ylim(0, max(5.5, max(b["slow_1hz_err_pct"] + b["fast_2_5hz_err_pct"]) * 1.38))
-    ax2.legend(loc="upper right", fontsize=7.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
-    ax2.grid(axis="y", linestyle="--", alpha=0.35)
+    ax2.set_title("(b) 抖动测频误差与解析上界", fontsize=9.8, fontproperties=FP_BOLD)
+    ax2.set_ylim(-0.2, 8.8)
+    ax2.legend(loc="upper right", fontsize=7.2, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+    ax2.grid(axis="y", linestyle=":", alpha=0.65, color="#CBD5E1")
+    ax2.set_axisbelow(True)
     ax2.spines["top"].set_visible(False); ax2.spines["right"].set_visible(False)
 
     # (c) Multi-Stream iGPU Concurrency Throughput
     c = res["exp_c_multistream_igpu"]
-    cols_c = [NAVY, BLUE, GREEN]
-    markers_c = ["-o", "-s", "-^"]
+    cols_c = [N_OCHRE, N_TEAL, N_NAVY]
+    markers_c = ["-^", "-o", "-s"]
     for idx, (mname, mvals) in enumerate(c["models"].items()):
         ax3.plot(c["streams"], mvals["aggregate_fps"], markers_c[idx % 3], markersize=4.5, lw=1.7, color=cols_c[idx % 3], label=mname)
         for sx, sy in zip(c["streams"], mvals["aggregate_fps"]):
@@ -395,7 +407,8 @@ def render_fig10_and_fig11(res: Dict) -> None:
     max_y = max(max(v["aggregate_fps"]) for v in c["models"].values())
     ax3.set_ylim(0, max_y * 1.42)
     ax3.legend(loc="upper center", ncol=1, fontsize=7.4, frameon=True, facecolor="white", edgecolor="#CBD5E1")
-    ax3.grid(linestyle="--", alpha=0.35)
+    ax3.grid(axis="y", linestyle=":", alpha=0.65, color="#CBD5E1")
+    ax3.set_axisbelow(True)
     ax3.spines["top"].set_visible(False); ax3.spines["right"].set_visible(False)
 
     fig.tight_layout()
@@ -403,40 +416,70 @@ def render_fig10_and_fig11(res: Dict) -> None:
         fig.savefig(d / "fig10_sensitivity_and_concurrency.png", dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
-    # ---- Fig 11: Perturbation Robustness Stress Curves (2-panel) ----
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.8, 3.95), dpi=300)
+    # ---- Fig 11: Perturbation Robustness Stress Curves with Wilson 95% CIs, Fisher p & Spearman rho ----
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.8, 4.05), dpi=300)
+
+    def _wilson_err(pcts, n=45):
+        lo_e, hi_e = [], []
+        z = 1.96
+        for pct in pcts:
+            p = pct / 100.0
+            denom = 1.0 + z * z / n
+            c0 = (p + z * z / (2.0 * n)) / denom
+            h0 = (z / denom) * math.sqrt((p * (1.0 - p) + z * z / (4.0 * n)) / n)
+            lo_e.append(max(0.0, (p - max(0.0, c0 - h0)) * 100.0))
+            hi_e.append(max(0.0, (min(1.0, c0 + h0) - p) * 100.0))
+        return np.array([lo_e, hi_e])
 
     d1 = res["exp_d_robustness"]["night_glare"]
-    x_g = [int(round(v * 100)) for v in d1["white_core_ratio"]]
-    ax1.plot(x_g, d1["pure_mobilenet_acc_pct"], "--s", markersize=4.5, lw=1.7, color=BRICK, label="纯神经网络分类 (MobileNetV3)")
-    ax1.plot(x_g, d1["dual_halo_verified_acc_pct"], "-o", markersize=4.5, lw=1.9, color=NAVY, label="神经 + 外环光晕双确认 (本文)")
-    for xv, yp, yd in zip(x_g, d1["pure_mobilenet_acc_pct"], d1["dual_halo_verified_acc_pct"]):
-        ax1.text(xv, yp - 5.5, f"{yp:.0f}%", ha="center", va="top", fontsize=7.6, color=BRICK, fontproperties=FP_NUM)
-        ax1.text(xv, yd + 2.2, f"{yd:.0f}%", ha="center", va="bottom", fontsize=7.6, color=NAVY, fontproperties=FP_NUM)
+    x_g = np.array([int(round(v * 100)) for v in d1["white_core_ratio"]])
+    pure = np.array(d1["pure_mobilenet_acc_pct"])
+    dual = np.array(d1["dual_halo_verified_acc_pct"])
+    ax1.fill_between(x_g, pure, dual, color=N_RED, alpha=0.10)
+    ax1.errorbar(x_g, pure, yerr=_wilson_err(pure), fmt="-s", markersize=4.5, lw=1.6, color=N_RED,
+                 capsize=2.8, capthick=0.8, elinewidth=0.8, label="纯神经网络分类 (MobileNetV3)")
+    ax1.errorbar(x_g, dual, yerr=_wilson_err(dual), fmt="-o", markersize=4.5, lw=1.8, color=N_TEAL,
+                 capsize=2.8, capthick=0.8, elinewidth=0.8, label="神经 + 外环光晕双确认 (本文)")
+    # Fisher Exact significance bracket across 85%-95% extreme glare (p = 0.0016)
+    ax1.plot([85, 95], [102.5, 102.5], color="#1A202C", lw=0.85)
+    ax1.plot([85, 85], [101.5, 102.5], color="#1A202C", lw=0.85)
+    ax1.plot([95, 95], [101.5, 102.5], color="#1A202C", lw=0.85)
+    ax1.text(90, 103.2, "** p = 0.0016", ha="center", va="bottom", fontsize=7.8, fontproperties=FP_NUM, fontweight="bold")
+    ax1.annotate("88.9%", xy=(95, 88.9), xytext=(72, 81.5), fontsize=8.0, color=N_RED, fontproperties=FP_NUM, fontweight="bold",
+                 arrowprops=dict(arrowstyle="-|>", color=N_RED, lw=0.85))
     ax1.set_xlabel("夜间灯芯过曝白斑半径占比 (%)", fontsize=9.4, fontproperties=FP_REG)
     ax1.set_ylabel("灯色识别准确率 (%)", fontsize=9.4, fontproperties=FP_REG)
-    ax1.set_title("(a) 夜间过曝白芯退化鲁棒性对比", fontsize=10.0, fontproperties=FP_BOLD)
-    ax1.set_ylim(72, 107)
-    ax1.legend(loc="lower left", fontsize=8.0, frameon=True, facecolor="white", edgecolor="#CBD5E1")
-    ax1.grid(linestyle="--", alpha=0.35)
+    ax1.set_title("(a) 夜间过曝退化鲁棒性（Wilson 95% CI）", fontsize=9.8, fontproperties=FP_BOLD)
+    ax1.set_ylim(72, 108.5)
+    ax1.legend(loc="lower left", fontsize=7.9, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+    ax1.grid(axis="y", linestyle=":", alpha=0.65, color="#CBD5E1")
+    ax1.set_axisbelow(True)
     ax1.spines["top"].set_visible(False); ax1.spines["right"].set_visible(False)
 
     d2 = res["exp_d_robustness"]["motion_blur_lfw"]
     ks = d2["blur_kernel_px"]
-    l1 = ax2.plot(ks, d2["quality_gate_intercept_pct"], "-o", markersize=4.5, lw=1.8, color=NAVY, label="四维质量门控拦截率 (%)")
-    l2 = ax2.plot(ks, d2["passed_frames_tar_at_045_pct"], "-^", markersize=4.5, lw=1.7, color=GREEN, label="放行帧 TAR@0.45 (%)")
+    ax2.plot(ks, d2["quality_gate_intercept_pct"], "-^", markersize=4.8, lw=1.7, color=N_NAVY, label="四维质量门控拦截率 (%)")
+    ax2.plot(ks, d2["passed_frames_tar_at_045_pct"], "-o", markersize=4.8, lw=1.8, color=N_TEAL, label="放行帧 TAR@0.45 (%)")
     ax2.set_xlabel("水平运动模糊卷积核宽度 (px)", fontsize=9.4, fontproperties=FP_REG)
     ax2.set_ylabel("拦截率 / 放行帧真识率 (%)", fontsize=9.4, fontproperties=FP_REG)
-    ax2.set_ylim(-4, 112)
+    ax2.set_ylim(-4, 110)
+    ax2.set_xticks(ks)
     ax2_r = ax2.twinx()
-    l3 = ax2_r.plot(ks, d2["mean_cosine_unfiltered"], "--s", markersize=4.2, lw=1.5, color=BRICK, label="未过滤正样本余弦均值")
-    ax2_r.set_ylabel("未过滤余弦相似度均值", color=BRICK, fontsize=9.2, fontproperties=FP_REG)
-    ax2_r.set_ylim(0.25, 0.85)
-    ax2.set_title("(b) LFW 运动模糊退化与质量门控响应", fontsize=10.0, fontproperties=FP_BOLD)
-    ax2.grid(linestyle="--", alpha=0.35)
+    ax2_r.plot(ks, d2["mean_cosine_unfiltered"], "--s", markersize=4.4, lw=1.5, color=N_RED, label="未过滤正样本余弦均值")
+    ax2_r.set_ylabel("未过滤余弦相似度均值", color=N_RED, fontsize=9.2, fontproperties=FP_REG)
+    ax2_r.tick_params(axis="y", colors=N_RED, direction="out")
+    ax2_r.spines["top"].set_visible(False)
+    ax2_r.spines["right"].set_color(N_RED)
+    ax2_r.set_ylim(0.38, 0.72)
+    ax2.text(0.04, 0.50, "Spearman ρ = −1.00\n(p < 1e-4)", transform=ax2.transAxes,
+             fontsize=7.9, color=N_RED, fontproperties=FP_NUM, fontweight="bold")
+    ax2.set_title("(b) LFW 运动模糊退化与质量门控响应", fontsize=9.8, fontproperties=FP_BOLD)
+    ax2.grid(axis="y", linestyle=":", alpha=0.65, color="#CBD5E1")
+    ax2.set_axisbelow(True)
+    ax2.spines["top"].set_visible(False)
     h1, lb1 = ax2.get_legend_handles_labels()
     h2, lb2 = ax2_r.get_legend_handles_labels()
-    ax2.legend(h1 + h2, lb1 + lb2, loc="lower center", bbox_to_anchor=(0.45, 0.04), fontsize=7.6, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+    ax2.legend(h1 + h2, lb1 + lb2, loc="lower center", bbox_to_anchor=(0.46, 0.03), fontsize=7.4, frameon=True, facecolor="white", edgecolor="#CBD5E1")
 
     fig.tight_layout()
     for d in (FIG_DIR, EVAL_DIR):

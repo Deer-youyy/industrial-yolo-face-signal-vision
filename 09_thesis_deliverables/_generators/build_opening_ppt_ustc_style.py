@@ -559,10 +559,6 @@ def build_ustc_softblue_ppt() -> Path:
 
     out_primary = OUT_DIR / "开题答辩PPT_柔和蓝白简约版_推荐.pptx"
     prs.save(str(out_primary))
-    try:
-        prs.save(str(OUT_DIR / "开题答辩PPT_自然蓝白风_推荐.pptx"))
-    except PermissionError:
-        pass
     print(f"[OK] Built 9-slide USTC-style soft-blue PPT -> {out_primary} (De-AI & No-School-Name Audit: 0 hits)")
     return out_primary
 

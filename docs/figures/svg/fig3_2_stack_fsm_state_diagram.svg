@@ -31,10 +31,10 @@
   <text x="572" y="98" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="12" fill="#1E293B">系统初始化</text>
 
   <!-- STATE S0: UNKNOWN (Double-ring Fail-Safe, cx=690, cy=108) -->
-  <circle cx="690" cy="108" r="68" fill="#FEF2F2" stroke="#991B1B" stroke-width="2.1"/>
-  <circle cx="690" cy="108" r="61" fill="none" stroke="#991B1B" stroke-width="1.15"/>
-  <text x="690" y="103" text-anchor="middle" font-family="Times New Roman, SimSun, serif" font-size="14.5" font-weight="bold" fill="#991B1B">UNKNOWN</text>
-  <text x="690" y="124" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="12" fill="#991B1B">故障导向安全态</text>
+  <circle cx="690" cy="108" r="68" fill="#FEF2F2" stroke="#E64B35" stroke-width="2.1"/>
+  <circle cx="690" cy="108" r="61" fill="none" stroke="#E64B35" stroke-width="1.15"/>
+  <text x="690" y="103" text-anchor="middle" font-family="Times New Roman, SimSun, serif" font-size="14.5" font-weight="bold" fill="#E64B35">UNKNOWN</text>
+  <text x="690" y="124" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="12" fill="#E64B35">故障导向安全态</text>
 
   <!-- STATE S1: OFF (cx=290, cy=286) -->
   <circle cx="290" cy="286" r="62" fill="#F8FAFC" stroke="#334155" stroke-width="1.85"/>
@@ -42,26 +42,26 @@
   <text x="290" y="302" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="12" fill="#334155">通道熄灭态</text>
 
   <!-- STATE S2: STEADY_ON (cx=1090, cy=286) -->
-  <circle cx="1090" cy="286" r="62" fill="#EFF6FF" stroke="#1E3A5F" stroke-width="1.85"/>
-  <text x="1090" y="281" text-anchor="middle" font-family="Times New Roman, SimSun, serif" font-size="14" font-weight="bold" fill="#1E3A5F">STEADY_ON</text>
-  <text x="1090" y="302" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="12" fill="#1E3A5F">稳定常亮态</text>
+  <circle cx="1090" cy="286" r="62" fill="#EFF6FF" stroke="#3C5488" stroke-width="1.85"/>
+  <text x="1090" y="281" text-anchor="middle" font-family="Times New Roman, SimSun, serif" font-size="14" font-weight="bold" fill="#3C5488">STEADY_ON</text>
+  <text x="1090" y="302" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="12" fill="#3C5488">稳定常亮态</text>
 
   <!-- STATE S3: BLINK_SLOW (cx=430, cy=490) -->
   <circle cx="430" cy="490" r="62" fill="#FFFBEB" stroke="#B45309" stroke-width="1.85"/>
-  <text x="430" y="485" text-anchor="middle" font-family="Times New Roman, SimSun, serif" font-size="13.5" font-weight="bold" fill="#92400E">BLINK_SLOW</text>
-  <text x="430" y="506" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="12" fill="#92400E">预警慢闪态</text>
+  <text x="430" y="485" text-anchor="middle" font-family="Times New Roman, SimSun, serif" font-size="13.5" font-weight="bold" fill="#D97706">BLINK_SLOW</text>
+  <text x="430" y="506" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="12" fill="#D97706">预警慢闪态</text>
 
   <!-- STATE S4: BLINK_FAST (cx=950, cy=490) -->
   <circle cx="950" cy="490" r="62" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.85"/>
-  <text x="950" y="485" text-anchor="middle" font-family="Times New Roman, SimSun, serif" font-size="13.5" font-weight="bold" fill="#991B1B">BLINK_FAST</text>
-  <text x="950" y="506" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="12" fill="#991B1B">紧急快闪态</text>
+  <text x="950" y="485" text-anchor="middle" font-family="Times New Roman, SimSun, serif" font-size="13.5" font-weight="bold" fill="#E64B35">BLINK_FAST</text>
+  <text x="950" y="506" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="12" fill="#E64B35">紧急快闪态</text>
 
   <!-- Self-loop on STEADY_ON: Anti-PWM Glitch Absorption -->
-  <path d="M 1138.0,244.0 C 1216.0,178.0 1262.0,276.0 1157.9,294.9" fill="none" stroke="#1E3A5F" stroke-width="1.5"/>
-  <polygon points="1152.0,296.0 1160.2,290.7 1161.5,298.1" fill="#1E3A5F"/>
+  <path d="M 1138.0,244.0 C 1216.0,178.0 1262.0,276.0 1157.9,294.9" fill="none" stroke="#3C5488" stroke-width="1.5"/>
+  <polygon points="1152.0,296.0 1160.2,290.7 1161.5,298.1" fill="#3C5488"/>
   <rect x="1166" y="186" width="182" height="44" rx="2" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.95"/>
-  <text x="1257" y="205" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="11.5" fill="#1E3A5F">瞬灭毛刺 Δt &lt; 110 ms</text>
-  <text x="1257" y="222" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="11.5" fill="#1E3A5F">自动吸收（抗 PWM 频闪）</text>
+  <text x="1257" y="205" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="11.5" fill="#3C5488">瞬灭毛刺 Δt &lt; 110 ms</text>
+  <text x="1257" y="222" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="11.5" fill="#3C5488">自动吸收（抗 PWM 频闪）</text>
 
   <!-- Self-loop on OFF: Short Reflection Noise Absorption -->
   <path d="M 242.0,244.0 C 164.0,178.0 118.0,276.0 222.1,294.9" fill="none" stroke="#1E293B" stroke-width="1.45"/>
@@ -82,16 +82,16 @@
   <text x="929" y="144" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="11.5" fill="#1E293B">亮态有效恢复 ≥ 0.25 s</text>
 
   <!-- Global Occlusion Fail-Safe Return Arrows (Dashed Crimson, bowing cleanly BELOW black arcs) -->
-  <path d="M 342.0,248.0 Q 496.0,196.0 626.3,153.8" fill="none" stroke="#991B1B" stroke-width="1.45" stroke-dasharray="5,3"/>
-  <polygon points="632.0,152.0 624.6,158.4 622.3,151.2" fill="#991B1B"/>
-  <path d="M 1038.0,248.0 Q 884.0,196.0 753.7,153.8" fill="none" stroke="#991B1B" stroke-width="1.45" stroke-dasharray="5,3"/>
-  <polygon points="748.0,152.0 757.7,151.2 755.4,158.4" fill="#991B1B"/>
-  <path d="M 466.0,438.0 Q 562.0,294.0 658.2,178.6" fill="none" stroke="#991B1B" stroke-width="1.45" stroke-dasharray="5,3"/>
-  <polygon points="662.0,174.0 659.2,183.3 653.3,178.5" fill="#991B1B"/>
-  <path d="M 914.0,438.0 Q 818.0,294.0 721.8,178.6" fill="none" stroke="#991B1B" stroke-width="1.45" stroke-dasharray="5,3"/>
-  <polygon points="718.0,174.0 726.7,178.5 720.8,183.3" fill="#991B1B"/>
+  <path d="M 342.0,248.0 Q 496.0,196.0 626.3,153.8" fill="none" stroke="#E64B35" stroke-width="1.45" stroke-dasharray="5,3"/>
+  <polygon points="632.0,152.0 624.6,158.4 622.3,151.2" fill="#E64B35"/>
+  <path d="M 1038.0,248.0 Q 884.0,196.0 753.7,153.8" fill="none" stroke="#E64B35" stroke-width="1.45" stroke-dasharray="5,3"/>
+  <polygon points="748.0,152.0 757.7,151.2 755.4,158.4" fill="#E64B35"/>
+  <path d="M 466.0,438.0 Q 562.0,294.0 658.2,178.6" fill="none" stroke="#E64B35" stroke-width="1.45" stroke-dasharray="5,3"/>
+  <polygon points="662.0,174.0 659.2,183.3 653.3,178.5" fill="#E64B35"/>
+  <path d="M 914.0,438.0 Q 818.0,294.0 721.8,178.6" fill="none" stroke="#E64B35" stroke-width="1.45" stroke-dasharray="5,3"/>
+  <polygon points="718.0,174.0 726.7,178.5 720.8,183.3" fill="#E64B35"/>
   <rect x="574" y="200" width="232" height="28" rx="2" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.0"/>
-  <text x="690" y="218" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="11.5" fill="#991B1B">任意状态物理遮挡 / 断流 ≥ 1.00 s</text>
+  <text x="690" y="218" text-anchor="middle" font-family="SimSun, Microsoft YaHei, serif" font-size="11.5" fill="#E64B35">任意状态物理遮挡 / 断流 ≥ 1.00 s</text>
 
   <!-- OFF <-> STEADY_ON -->
   <path d="M 352.0,272.0 Q 690.0,244.0 1022.0,271.5" fill="none" stroke="#1E293B" stroke-width="1.45"/>

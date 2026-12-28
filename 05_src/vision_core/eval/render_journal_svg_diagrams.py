@@ -42,12 +42,12 @@ F_HEI = "SimHei, Microsoft YaHei, sans-serif"
 F_SONG = "SimSun, Microsoft YaHei, serif"
 F_TNR = "Times New Roman, SimSun, serif"
 
-# Restrained IEEE academic color palette
+# Unified Nature Publishing Group (NPG) academic color palette
 C_INK = "#1E293B"
-C_NAVY = "#1E3A5F"
-C_RED = "#991B1B"
-C_GREEN = "#166534"
-C_AMBER = "#92400E"
+C_NAVY = "#3C5488"
+C_RED = "#E64B35"
+C_GREEN = "#00A087"
+C_AMBER = "#D97706"
 C_MUTED = "#64748B"
 
 

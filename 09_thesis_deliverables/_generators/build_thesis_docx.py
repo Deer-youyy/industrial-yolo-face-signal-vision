@@ -38,7 +38,7 @@ if str(THIS_DIR) not in sys.path:
 from omml_equations import build_omml_equation
 from thesis_content_data import build_thesis_structure
 
-OUT_DIR = THIS_DIR
+OUT_DIR = THIS_DIR.parent if THIS_DIR.name == "_generators" else THIS_DIR
 BLACK = RGBColor(0, 0, 0)
 RULE_HEX = "000000"
 PRINTABLE_WIDTH_CM = 15.5  # A4 21.0 - 3.0 (left binding) - 2.5 (right)
@@ -935,14 +935,9 @@ def build_hgnu_thesis() -> Dict[str, Any]:
     try:
         doc.save(str(out_docx))
     except PermissionError:
-        saved_primary = OUT_DIR / "黄冈师范学院_本科毕业论文_顶刊精排终版.docx"
+        saved_primary = OUT_DIR / "黄冈师范学院_本科毕业论文_精排终版_新.docx"
         doc.save(str(saved_primary))
         print(f"[WARN] Primary file locked by Office; saved cleanly to {saved_primary}")
-    for mirror_name in ("毕业论文_标准学术排版_终版.docx", "毕业论文完整正文_带高清图表.docx"):
-        try:
-            doc.save(str(OUT_DIR / mirror_name))
-        except PermissionError:
-            pass
 
     # Synchronized clean Markdown manuscript
     md_lines: List[str] = [
@@ -988,14 +983,12 @@ def build_hgnu_thesis() -> Dict[str, Any]:
     md_lines.append("\n# 致谢\n")
     md_lines.append(data["acknowledgements"] + "\n")
 
-    out_md = OUT_DIR / "黄冈师范学院_本科毕业论文_精排终版.md"
+    # Keep markdown mirror neatly inside _generators/ so deliverables root stays 100% single-version clean!
+    md_dir = OUT_DIR / "_generators"
+    md_dir.mkdir(parents=True, exist_ok=True)
+    out_md = md_dir / "黄冈师范学院_本科毕业论文_精排终版.md"
     full_md = "\n".join(md_lines)
     out_md.write_text(full_md, encoding="utf-8")
-    for mirror_md in ("毕业论文_标准学术排版_终版.md", "毕业论文完整正文.md"):
-        try:
-            (OUT_DIR / mirror_md).write_text(full_md, encoding="utf-8")
-        except PermissionError:
-            pass
 
     # Automated De-AI, Anti-Slang, Citation Sequence & Character Count Audit
     all_prose = "\n".join(

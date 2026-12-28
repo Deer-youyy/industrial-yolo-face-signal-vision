@@ -53,25 +53,25 @@ plt.rcParams["font.family"] = "sans-serif"
 plt.rcParams["font.sans-serif"] = ["SimSun", "SimHei", "DejaVu Sans"]
 plt.rcParams["mathtext.fontset"] = "stix"
 plt.rcParams["axes.unicode_minus"] = False
-plt.rcParams["axes.linewidth"] = 0.85
-plt.rcParams["xtick.direction"] = "in"
-plt.rcParams["ytick.direction"] = "in"
-plt.rcParams["xtick.major.width"] = 0.8
-plt.rcParams["ytick.major.width"] = 0.8
+plt.rcParams["axes.linewidth"] = 0.75
+plt.rcParams["xtick.direction"] = "out"
+plt.rcParams["ytick.direction"] = "out"
+plt.rcParams["xtick.major.width"] = 0.7
+plt.rcParams["ytick.major.width"] = 0.7
 
 FP_REG = FontProperties(family="SimSun")
 FP_BOLD = FontProperties(family="SimHei")
 FP_NUM = FontProperties(family="Times New Roman")
 
-# Restrained HGNU / IEEE Academic Blue Palette
-NAVY = "#0F356B"
-BLUE = "#2B6CB0"
-SKY = "#5B9BD5"
-SLATE = "#64748B"
-ICE = "#EFF4FA"
-GREEN = "#2E7D32"
-BRICK = "#B91C1C"
-AMBER = "#B45309"
+# Unified Nature Publishing Group (NPG) Colorblind-Safe Academic Palette
+NAVY = "#3C5488"     # NPG Deep Navy
+BLUE = "#00A087"     # NPG Teal (primary contrast)
+SKY = "#4DBBD5"      # NPG Sky Cyan
+SLATE = "#94A3B8"    # Muted Neutral Slate
+ICE = "#F0F5FA"
+GREEN = "#00A087"    # NPG Teal-Green
+BRICK = "#E64B35"    # NPG Vermilion-Coral
+AMBER = "#D97706"    # NPG Ochre
 
 
 def _save(fig, name: str) -> None:
@@ -215,31 +215,35 @@ def render_data_figures_1_to_8(run_soak: bool = False) -> Dict:
         "ArcFace-R50\n(人脸特征)": hw_raw["ArcFace-R50 (112)"],
     }
 
-    # ---- Fig 1: Hardware OpenVINO Benchmark ----
-    fig, ax = plt.subplots(figsize=(8.8, 4.3), dpi=300)
+    # ---- Fig 1: Hardware OpenVINO Benchmark (Nature NPG Style) ----
+    fig, ax = plt.subplots(figsize=(8.8, 4.25), dpi=300)
     models = list(hw.keys())
     x = np.arange(len(models))
     w = 0.26
-    specs = [("ORT CPU", SLATE), ("OpenVINO CPU", SKY), ("OpenVINO GPU", NAVY)]
+    specs = [("ORT CPU", "#CBD5E1"), ("OpenVINO CPU", SKY), ("OpenVINO GPU", NAVY)]
     for i, (bname, col) in enumerate(specs):
         vals = [hw[m].get(bname, 0.0) for m in models]
-        bars = ax.bar(x + (i - 1) * w, vals, w, label=bname, color=col, edgecolor="#334155", linewidth=0.5)
+        bars = ax.bar(x + (i - 1) * w, vals, w, label=bname, color=col, edgecolor="none")
         for bar, v in zip(bars, vals):
             if v > 0:
-                ax.text(bar.get_x() + bar.get_width() / 2, v + 2.0, f"{v:.1f}",
+                ax.text(bar.get_x() + bar.get_width() / 2, v + 2.2, f"{v:.1f}",
                         ha="center", va="bottom", fontsize=7.6, fontproperties=FP_NUM)
-    ax.set_ylabel("单帧推理 P50 延迟 (ms)", fontsize=10, fontproperties=FP_REG)
+    ax.annotate("OV-CPU > ORT\n(135 vs 96 ms)", xy=(4.0, 136), xytext=(2.85, 142),
+                fontsize=7.6, color=BRICK, fontproperties=FP_BOLD, ha="center",
+                arrowprops=dict(arrowstyle="-|>", color=BRICK, lw=0.9))
+    ax.set_ylabel("单帧推理 P50 延迟 (ms)", fontsize=9.8, fontproperties=FP_REG)
     ax.set_xticks(x)
     ax.set_xticklabels(models, fontsize=8.6, fontproperties=FP_REG)
     ax.set_ylim(0, 168)
-    ax.legend(frameon=True, facecolor="white", edgecolor="#CBD5E1", fontsize=8.6)
-    ax.grid(axis="y", linestyle="--", alpha=0.38)
+    ax.legend(frameon=True, facecolor="white", edgecolor="#CBD5E1", fontsize=8.5, loc="upper left")
+    ax.grid(axis="y", linestyle=":", alpha=0.65, color="#CBD5E1")
+    ax.set_axisbelow(True)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     fig.tight_layout()
     _save(fig, "fig1_hardware_openvino_benchmark.png")
 
-    # ---- Fig 2: Real LFW 1:N Score Distribution & ROC ----
+    # ---- Fig 2: Real LFW 1:N Score Distribution & Bootstrap 95% CI ROC (Nature NPG Style) ----
     npz = np.load(str(EVAL_DIR / "face_eval_real.npz"))
     gen, imp = npz["genuine"], npz["impostor"]
     y_true = np.concatenate([np.ones_like(gen), np.zeros_like(imp)])
@@ -251,28 +255,42 @@ def render_data_figures_1_to_8(run_soak: bool = False) -> Dict:
     valid_far = np.where(fpr <= 1e-3)[0]
     tau_cal = float(ths[valid_far[-1]]) if len(valid_far) else 0.42
 
+    rigor_p = EVAL_DIR / "sci_statistical_rigor.json"
+    rigor = json.loads(rigor_p.read_text(encoding="utf-8")) if rigor_p.exists() else {}
+
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.6, 3.9), dpi=300)
-    ax1.hist(imp, bins=32, alpha=0.68, color=BRICK, edgecolor="white", lw=0.4, label="非注册陌生人 (Impostor)", density=True)
-    ax1.hist(gen, bins=32, alpha=0.68, color=BLUE, edgecolor="white", lw=0.4, label="库内注册员工 (Genuine)", density=True)
-    ax1.axvline(tau_cal, color=NAVY, linestyle="--", linewidth=1.6, label=rf"标定阈值 $\tau_{{\mathrm{{high}}}}={tau_cal:.2f}$")
+    ax1.hist(imp, bins=32, alpha=0.68, color=BRICK, edgecolor="white", lw=0.35, label="非注册陌生人 (Impostor)", density=True)
+    ax1.hist(gen, bins=32, alpha=0.68, color=GREEN, edgecolor="white", lw=0.35, label="库内注册员工 (Genuine)", density=True)
+    ax1.axvline(tau_cal, color=NAVY, linestyle="--", linewidth=1.5, label=rf"标定阈值 $\tau_{{\mathrm{{high}}}}={tau_cal:.2f}$")
+    ax1.text(0.56, 0.56, "Cohen's d = 7.19\n(p < 1e-100)", transform=ax1.transAxes,
+             fontsize=7.8, color="#1A202C", fontproperties=FP_NUM,
+             bbox=dict(boxstyle="round,pad=0.25", facecolor="#F8FAFC", edgecolor="#CBD5E1", lw=0.6))
     ax1.set_xlabel("余弦相似度", fontsize=9.5, fontproperties=FP_REG)
     ax1.set_ylabel("概率密度", fontsize=9.5, fontproperties=FP_REG)
     ax1.set_title("(a) 1:N 余弦相似度分布", fontsize=10, fontproperties=FP_BOLD)
-    ax1.legend(fontsize=8.1, frameon=True, facecolor="white")
-    ax1.grid(linestyle="--", alpha=0.35)
+    ax1.legend(fontsize=8.0, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+    ax1.grid(axis="y", linestyle=":", alpha=0.65, color="#CBD5E1")
+    ax1.set_axisbelow(True)
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
 
-    ax2.plot(fpr, tpr, color=NAVY, lw=1.9, label=f"ROC (AUC={roc_auc:.4f}, EER={eer*100:.2f}%)")
+    if rigor and "lfw_bootstrap_B2000" in rigor:
+        t3b = rigor["lfw_bootstrap_B2000"]["tier3_align_plus_4d_qgate"]
+        fg = np.array(t3b["roc_far_grid"])
+        m_f = fg >= 3e-4
+        ax2.fill_between(fg[m_f], np.array(t3b["roc_tar_ci_lo"])[m_f], np.array(t3b["roc_tar_ci_hi"])[m_f],
+                         color=GREEN, alpha=0.18, label="B=2000 分层 Bootstrap 95% CI")
+    ax2.plot(fpr, tpr, color=GREEN, lw=1.9, label=f"ROC (AUC={roc_auc:.4f}, EER={eer*100:.2f}%)")
     ax2.set_xscale("log")
-    ax2.set_xlim([1e-4, 1.0])
-    ax2.set_ylim([0.5, 1.01])
+    ax2.set_xlim([3e-4, 1.0])
+    ax2.set_ylim([0.90, 1.005])
     ax2.xaxis.set_major_formatter(FuncFormatter(_log_tick_fmt))
     ax2.set_xlabel("误识率 FAR（对数刻度）", fontsize=9.5, fontproperties=FP_REG)
     ax2.set_ylabel("真识率 TAR", fontsize=9.5, fontproperties=FP_REG)
-    ax2.set_title("(b) 开放集 ROC 曲线", fontsize=10, fontproperties=FP_BOLD)
-    ax2.legend(loc="lower right", fontsize=8.3, frameon=True, facecolor="white")
-    ax2.grid(True, which="both", linestyle="--", alpha=0.3)
+    ax2.set_title("(b) 开放集 ROC 曲线与 95% 置信带", fontsize=10, fontproperties=FP_BOLD)
+    ax2.legend(loc="lower right", fontsize=7.9, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+    ax2.grid(True, which="major", linestyle=":", alpha=0.65, color="#CBD5E1")
+    ax2.set_axisbelow(True)
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
     fig.tight_layout()
@@ -311,8 +329,8 @@ def render_data_figures_1_to_8(run_soak: bool = False) -> Dict:
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.6, 3.95), dpi=300)
     xt = np.arange(3)
-    b1 = ax1.bar(xt - 0.18, r1_vals, 0.34, label="Rank-1 准确率 (%)", color=SKY, edgecolor="#334155", lw=0.5)
-    b2 = ax1.bar(xt + 0.18, tar_vals, 0.34, label="TAR@FAR=0.1% (%)", color=NAVY, edgecolor="#334155", lw=0.5)
+    b1 = ax1.bar(xt - 0.18, r1_vals, 0.34, label="Rank-1 准确率 (%)", color=SKY, edgecolor="none")
+    b2 = ax1.bar(xt + 0.18, tar_vals, 0.34, label="TAR@FAR=0.1% (%)", color=NAVY, edgecolor="none")
     for bars in (b1, b2):
         for bar in bars:
             v = bar.get_height()
@@ -324,11 +342,12 @@ def render_data_figures_1_to_8(run_soak: bool = False) -> Dict:
     ax1.set_ylabel("准确率 / 真识率 (%)", fontsize=9.5, fontproperties=FP_REG)
     ax1.set_title("(a) LFW 开放集识别率消融对比", fontsize=10, fontproperties=FP_BOLD)
     ax1.legend(loc="upper left", ncol=2, fontsize=8.0, frameon=True, facecolor="white", edgecolor="#CBD5E1")
-    ax1.grid(axis="y", linestyle="--", alpha=0.35)
+    ax1.grid(axis="y", linestyle=":", alpha=0.65, color="#CBD5E1")
+    ax1.set_axisbelow(True)
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
 
-    bars_eer = ax2.bar(xt, eer_vals, 0.44, color=[BRICK, BLUE, GREEN], edgecolor="#334155", lw=0.5)
+    bars_eer = ax2.bar(xt, eer_vals, 0.44, color=[BRICK, NAVY, GREEN], edgecolor="none")
     for bar, v in zip(bars_eer, eer_vals):
         ax2.text(bar.get_x() + bar.get_width() / 2, v + 0.06, f"{v:.3f}%",
                  ha="center", va="bottom", fontsize=9.0, fontproperties=FP_NUM)
@@ -337,7 +356,8 @@ def render_data_figures_1_to_8(run_soak: bool = False) -> Dict:
     ax2.set_xticklabels(tiers, fontsize=8.6, fontproperties=FP_REG)
     ax2.set_ylabel("等错率 EER (%)", fontsize=9.5, fontproperties=FP_REG)
     ax2.set_title("(b) 等错率 EER 变化对比", fontsize=10, fontproperties=FP_BOLD)
-    ax2.grid(axis="y", linestyle="--", alpha=0.35)
+    ax2.grid(axis="y", linestyle=":", alpha=0.65, color="#CBD5E1")
+    ax2.set_axisbelow(True)
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
     fig.tight_layout()
@@ -502,9 +522,10 @@ def render_data_figures_1_to_8(run_soak: bool = False) -> Dict:
     fig, ax = plt.subplots(figsize=(9.2, 4.55), dpi=300)
     x = np.arange(len(rows))
     w = 0.25
-    b1 = ax.bar(x - w, [r[1] for r in rows], w, label="总体 mAP@0.5 (%)", color=NAVY, edgecolor="#334155", lw=0.5)
-    b2 = ax.bar(x,     [r[3] for r in rows], w, label="绿灯 AP@0.5 (%)", color=SKY, edgecolor="#334155", lw=0.5)
-    b3 = ax.bar(x + w, [r[2] for r in rows], w, label="mAP@0.5:0.95 (%)", color=SLATE, edgecolor="#334155", lw=0.5)
+    b1 = ax.bar(x - w, [r[1] for r in rows], w, label="总体 mAP@0.5 (%)", color=NAVY, edgecolor="none")
+    b2 = ax.bar(x,     [r[3] for r in rows], w, label="绿灯 AP@0.5 (%)", color=GREEN, edgecolor="none")
+    b2[0].set_color(BRICK)  # Highlight default-aug failure bar in NPG Vermilion
+    b3 = ax.bar(x + w, [r[2] for r in rows], w, label="mAP@0.5:0.95 (%)", color=SKY, edgecolor="none")
     for bars in (b1, b2, b3):
         for bar in bars:
             v = bar.get_height()
@@ -516,15 +537,22 @@ def render_data_figures_1_to_8(run_soak: bool = False) -> Dict:
                     fontproperties=FP_BOLD,
                     bbox=dict(boxstyle="round,pad=0.22", facecolor="#FEF2F2", edgecolor=BRICK, lw=0.75))
         else:
-            ax.text(i, 102.2, "红误判绿: 0次", ha="center", va="bottom", fontsize=8.3, color=GREEN,
+            ax.text(i, 102.2, "红误判绿: 0次", ha="center", va="bottom", fontsize=8.3, color="#00695C",
                     fontproperties=FP_REG,
-                    bbox=dict(boxstyle="round,pad=0.22", facecolor="#F0FDF4", edgecolor=GREEN, lw=0.75))
+                    bbox=dict(boxstyle="round,pad=0.22", facecolor="#EDF9F6", edgecolor=GREEN, lw=0.75))
     ax.set_ylim(0, 114.5)
     ax.set_ylabel("独立测试集指标 (%)", fontsize=9.5, fontproperties=FP_REG)
     ax.set_xticks(x)
     ax.set_xticklabels([r[0] for r in rows], fontsize=8.6, fontproperties=FP_REG)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.11), ncol=3, fontsize=8.4, frameon=True, facecolor="white", edgecolor="#CBD5E1")
-    ax.grid(axis="y", linestyle="--", alpha=0.35)
+    leg_h = [
+        mpatches.Patch(color=NAVY, label="总体 mAP@0.5 (%)"),
+        mpatches.Patch(color=GREEN, label="绿灯 AP@0.5（语义约束）"),
+        mpatches.Patch(color=BRICK, label="绿灯 AP@0.5（默认增强）"),
+        mpatches.Patch(color=SKY, label="mAP@0.5:0.95 (%)"),
+    ]
+    ax.legend(handles=leg_h, loc="upper center", bbox_to_anchor=(0.5, 1.12), ncol=4, fontsize=7.9, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+    ax.grid(axis="y", linestyle=":", alpha=0.65, color="#CBD5E1")
+    ax.set_axisbelow(True)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     fig.tight_layout()
